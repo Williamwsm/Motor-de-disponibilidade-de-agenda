@@ -1,32 +1,206 @@
 # Motor de Disponibilidade de Agenda
 
-Motor de disponibilidade de agenda médica: regra de negócio pura e testável, API fina (Hono + Zod) e PostgreSQL + Drizzle ORM.
+> Todos os dados do projeto (seed, testes e exemplos) são **100% fictícios**. Nenhum nome, telefone ou CPF real.
 
-> Todos os dados usados no projeto (seed, testes, exemplos) são **100% fictícios**.
+## 1. O que é e qual desafio resolve
 
-## Requisitos
+Solução do desafio [**Disponibilidade de Agenda**](https://github.com/JulioPeixoto/analu-jobs/blob/main/desafios/disponibilidade-agenda.md) da Analu: um motor que responde **quais horários um profissional de saúde tem livres** e **se um horário pode ser marcado**, explicando o motivo quando não pode.
 
-- [Bun](https://bun.sh) 1.x
-- Docker (para o PostgreSQL 16 local)
+Um horário é livre quando:
 
-## Comandos
+1. respeita a **antecedência mínima** da clínica (ex.: 120 min);
+2. está dentro do **horizonte de agendamento** (ex.: 60 dias);
+3. a consulta **inteira** (início + duração) cabe num intervalo de trabalho do profissional naquele dia da semana (um dia pode ter zero, um ou vários intervalos);
+4. não colide com **bloqueios** da clínica (feriado, Carnaval) nem do profissional (férias, reunião), de dia inteiro ou de parte do dia;
+5. não se sobrepõe a outra consulta **marcada** (consultas canceladas liberam o horário).
+
+Toda recusa vem com motivo: `"antecedência mínima não atingida"`, `"fora do horizonte de agendamento"`, `"fora do horário de atendimento"`, `"data indisponível: Carnaval"`, `"horário indisponível: Reunião"` ou `"horário já ocupado"`.
+
+**Stack:** TypeScript (strict) · Bun (runtime e testes) · Hono + Zod · PostgreSQL 16 + Drizzle ORM · Luxon (fuso horário).
+
+## 2. Como rodar do zero
+
+**Pré-requisitos:** [Bun](https://bun.sh) 1.x e Docker (com Docker Compose).
 
 ```bash
-bun install          # dependências
-bun run dev          # servidor em modo watch (porta 3000, ou PORT)
-bun test             # testes
-bun run typecheck    # checagem de tipos (tsc --noEmit)
-```
-
-Banco de dados (PostgreSQL 16 na porta **5433** do host, para não colidir com um Postgres local na 5432):
-
-```bash
+bun install
 cp .env.example .env
-docker compose up -d   # aguarde o healthcheck ficar "healthy"
-bun run db:migrate     # aplica as migrations de drizzle/
-bun run db:seed        # dados 100% fictícios; idempotente (pode rodar mais de uma vez)
+docker compose up -d    # PostgreSQL 16 na porta 5433 do host; aguarde "healthy" em `docker compose ps`
+bun run db:migrate      # cria tabelas, btree_gist e a constraint anti-marcação-dupla
+bun run db:seed         # 1 clínica + 2 profissionais fictícios (idempotente)
+bun run dev             # API em http://localhost:3000
 ```
 
-Verificação rápida: `curl http://localhost:3000/health` → `{"status":"ok"}`.
+Testes e tipos (**não precisam de Docker**: os testes de integração usam PostgreSQL em memória via [PGlite](https://pglite.dev), com as mesmas migrations):
 
-*README completo na etapa final do projeto.*
+```bash
+bun test
+bun run typecheck
+```
+
+> A porta do host é **5433** para não colidir com um PostgreSQL já instalado na 5432. Para mudar, ajuste `docker-compose.yml` e `.env`.
+
+**Dados do seed** (IDs fixos, usados nos exemplos abaixo):
+
+| Quem | ID | Agenda |
+| --- | --- | --- |
+| Clínica Exemplo Saúde | `00000000-0000-4000-8000-000000000001` | `America/Sao_Paulo`, antecedência 120 min, horizonte 60 dias, **Carnaval** 08–10/02/2027 |
+| Dra. Ana Fictícia | `00000000-0000-4000-8000-0000000000a1` | seg–sex 08–12 e 14–18, consultas de 30 min, **Reunião** 13/01/2027 14–16 |
+| Dr. Bruno Exemplo | `00000000-0000-4000-8000-0000000000b1` | ter e qui 13–20, sáb 08–12, consultas de 45 min, **Congresso** 25–29/01/2027 |
+
+Consultas do seed (Dra. Ana): 11/01/2027 às 09:00 e 10:00 (marcadas) e 12/01/2027 às 08:00 (cancelada). As datas são fixas em jan/2027; como a API usa o relógio real, os exemplos valem enquanto essas datas estiverem dentro do horizonte de 60 dias.
+
+### Estrutura
+
+```text
+src/domain/   motor puro: types.ts, timezone.ts, availability-engine.ts
+src/db/       schema Drizzle, conexão, repository (linhas -> tipos do domínio), seed
+src/http/     app Hono (createApp({ db, now })), schemas Zod, rotas
+drizzle/      migrations SQL (0001 = btree_gist + EXCLUDE constraint)
+tests/        domain/ (motor, sem banco) e integration/ (API e concorrência)
+```
+
+## 3. Decisões técnicas e trade-offs
+
+**Motor como função pura.** `checkSlotAvailability` e `getAvailableSlots` (`src/domain/availability-engine.ts`) recebem tudo por parâmetro (clínica, profissional, consultas, `now`) e não importam Hono, Drizzle nem banco. As regras são testadas isoladamente, em milissegundos. A camada HTTP só valida a entrada (Zod), busca os dados, chama o motor e grava. `getAvailableSlots` reaproveita `checkSlotAvailability` para cada horário candidato, então a regra existe em um lugar só.
+
+**Fuso horário explícito.** O banco guarda instantes em `timestamptz` (UTC) e a clínica tem um campo `timezone`. Toda conversão fica em `src/domain/timezone.ts` (único arquivo que usa Luxon): expediente e bloqueios ("08:00", "2027-02-08") são interpretados no fuso da clínica, e os horários saem da API com offset (`2027-01-11T08:00:00-03:00`). Isso cobre a virada de dia (22:30 em São Paulo já é o dia seguinte em UTC). No `POST`, `startsAt` aceita hora local da clínica (`2027-01-11T11:00`) ou um instante com offset (`2027-01-11T14:00:00Z`).
+
+**Relógio injetável.** Antecedência e horizonte dependem de "agora". O motor recebe `now: Date` e a API recebe `now: () => Date` em `createApp({ db, now })`. Só o entrypoint usa o relógio real, e os testes fixam o instante, por isso são determinísticos.
+
+**Marcação dupla barrada no banco (`EXCLUDE USING gist`).** Checar se está livre e depois gravar tem uma janela de corrida: duas requisições podem passar pela checagem antes de qualquer gravação. Um lock em memória só protege um processo; com duas instâncias da API (ou um script que grava direto no banco) ele não serve. A constraint fica no PostgreSQL, a fonte da verdade:
+
+```sql
+EXCLUDE USING gist (professional_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&)
+WHERE (status = 'SCHEDULED')
+```
+
+O banco recusa atomicamente qualquer sobreposição, de qualquer origem. O `[)` deixa consultas encostadas (09:00–09:30 e 09:30–10:00) coexistirem, e o `WHERE` faz uma consulta cancelada deixar de ocupar o horário. A API checa primeiro pelo motor (para devolver motivos como "Carnaval") e, se o `INSERT` falhar com `23P01` (`exclusion_violation`), responde `409 "horário já ocupado"`. O teste `tests/integration/concurrency.test.ts` dispara requisições simultâneas; sem a constraint ele falha (consultas duplicadas), com ela exatamente uma passa.
+
+**Outros trade-offs.**
+- Os testes de integração usam PGlite (PostgreSQL compilado para WASM) em vez de Docker: o `bun test` roda em qualquer máquina, com Postgres de verdade (constraints, `btree_gist`, `timestamptz`). Como o PGlite tem uma conexão só, a corrida acontece pela intercalação das requisições entre o `SELECT` e o `INSERT`, e não por conexões em paralelo.
+- Os slots são gerados em passos da duração da consulta a partir do início de cada intervalo. Um horário fora dessa grade (ex.: 08:07) é aceito no `POST` se couber e estiver livre.
+- `GET availability` aceita no máximo 31 dias por requisição, para limitar o custo de uma única chamada.
+
+## 4. O que foi feito vs. o que ficou de fora
+
+**Feito:**
+- motor puro com as 5 regras e motivos claros;
+- as 3 rotas (disponibilidade, marcação, cancelamento) com validação Zod e erros no formato `{ error, reason }`;
+- PostgreSQL + Drizzle com migrations e constraints de integridade;
+- seed fictício e idempotente;
+- proteção contra marcação dupla no banco, com teste de concorrência;
+- testes do motor (casos de borda: fim de expediente, bloqueio parcial, cancelada, antecedência, horizonte, domingo, Carnaval, sobreposição parcial, fuso) e da API.
+
+**Ficou de fora, de propósito:**
+- **Autenticação e autorização.** Fora do escopo do desafio; em produção, a API estaria atrás de login e com permissão por clínica.
+- **Encaixe fora das regras.** Não há como "forçar" uma consulta fora do expediente ou sobre um bloqueio; seria uma rota administrativa à parte.
+- **Serviços com durações diferentes** (bônus opcional). Cada profissional tem uma duração padrão, usada em todas as consultas dele.
+- **CRUD de clínicas, profissionais, expediente e bloqueios.** Os dados entram pelo seed; o desafio pede só as 3 rotas.
+- **Reagendamento, listagem de consultas e dados do paciente além do nome.** Reagendar = cancelar + marcar.
+- **Horário de verão.** O Brasil não o adota desde 2019. Num fuso com horário de verão, o Luxon resolve a conversão, mas não há testes para o horário que "some" ou "repete" na mudança.
+
+## 5. Exemplos (`curl` + resposta)
+
+As respostas abaixo são reais, geradas pela API sobre o seed. Os `id` gerados variam a cada execução.
+
+### Disponibilidade: `GET /professionals/:id/availability?from&to`
+
+```bash
+curl "http://localhost:3000/professionals/00000000-0000-4000-8000-0000000000a1/availability?from=2027-01-10&to=2027-01-13"
+```
+
+`200 OK` (resumido). 09:00 e 10:00 do dia 11 estão ocupados, 08:00 do dia 12 aparece livre (consulta cancelada) e 14:00–16:00 do dia 13 somem por causa da Reunião:
+
+```json
+{
+  "professionalId": "00000000-0000-4000-8000-0000000000a1",
+  "timezone": "America/Sao_Paulo",
+  "days": [
+    { "date": "2027-01-10", "slots": [], "reason": "fora do horário de atendimento" },
+    { "date": "2027-01-11", "slots": ["2027-01-11T08:00:00-03:00", "2027-01-11T08:30:00-03:00", "2027-01-11T09:30:00-03:00", "2027-01-11T10:30:00-03:00", "…", "2027-01-11T17:30:00-03:00"] },
+    { "date": "2027-01-12", "slots": ["2027-01-12T08:00:00-03:00", "2027-01-12T08:30:00-03:00", "…", "2027-01-12T17:30:00-03:00"] },
+    { "date": "2027-01-13", "slots": ["2027-01-13T08:00:00-03:00", "…", "2027-01-13T11:30:00-03:00", "2027-01-13T16:00:00-03:00", "2027-01-13T16:30:00-03:00", "2027-01-13T17:00:00-03:00", "2027-01-13T17:30:00-03:00"] }
+  ]
+}
+```
+
+### Marcação: `POST /appointments`
+
+```bash
+curl -i -X POST http://localhost:3000/appointments \
+  -H "content-type: application/json" \
+  -d '{"professionalId":"00000000-0000-4000-8000-0000000000a1","patientName":"Paciente Fictício Exemplo","startsAt":"2027-01-11T11:00"}'
+```
+
+`201 Created`:
+
+```json
+{
+  "id": "4dd4422a-f6e8-40d0-9ddd-61a7281bc84b",
+  "professionalId": "00000000-0000-4000-8000-0000000000a1",
+  "patientName": "Paciente Fictício Exemplo",
+  "status": "SCHEDULED",
+  "startsAt": "2027-01-11T11:00:00-03:00",
+  "endsAt": "2027-01-11T11:30:00-03:00"
+}
+```
+
+**Recusas com motivo.** Repetir o mesmo `POST` gera `409 Conflict`:
+
+```json
+{ "error": "CONFLICT", "reason": "horário já ocupado" }
+```
+
+Com `"startsAt":"2027-02-09T09:00"` (Carnaval), `422 Unprocessable Entity`:
+
+```json
+{ "error": "SLOT_NOT_ALLOWED", "reason": "data indisponível: Carnaval" }
+```
+
+Com `"startsAt":"2027-01-13T14:30"` (Reunião), `422`:
+
+```json
+{ "error": "SLOT_NOT_ALLOWED", "reason": "horário indisponível: Reunião" }
+```
+
+Payload inválido (`"patientName":""`, `"startsAt":"amanhã"`), `400 Bad Request`:
+
+```json
+{ "error": "VALIDATION_ERROR", "reason": "patientName: patientName obrigatório; startsAt: startsAt deve ser data/hora ISO 8601" }
+```
+
+| Status | `error` | Quando |
+| --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | entrada inválida (formato, data inexistente, `from > to`, intervalo > 31 dias, id não-UUID) |
+| 404 | `NOT_FOUND` | profissional, consulta ou rota inexistente |
+| 409 | `CONFLICT` | horário já ocupado (pelo motor ou pela constraint do banco) |
+| 422 | `SLOT_NOT_ALLOWED` | antecedência, horizonte, expediente ou bloqueio |
+
+### Cancelamento: `DELETE /appointments/:id`
+
+```bash
+curl -i -X DELETE http://localhost:3000/appointments/4dd4422a-f6e8-40d0-9ddd-61a7281bc84b
+```
+
+`200 OK`. O horário volta na hora a aparecer em `GET availability`:
+
+```json
+{ "id": "4dd4422a-f6e8-40d0-9ddd-61a7281bc84b", "status": "CANCELED" }
+```
+
+### Concorrência: duas marcações simultâneas no mesmo horário
+
+```bash
+for i in 1 2; do
+  curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:3000/appointments \
+    -H "content-type: application/json" \
+    -d '{"professionalId":"00000000-0000-4000-8000-0000000000a1","patientName":"Paciente Fictício '$i'","startsAt":"2027-01-14T09:00"}' &
+done; wait
+```
+
+Saída: um `201` e um `409`, em qualquer ordem. A perdedora recebe:
+
+```json
+{ "error": "CONFLICT", "reason": "horário já ocupado" }
+```
