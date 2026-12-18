@@ -158,3 +158,36 @@ describe("getAvailableSlots", () => {
     expect(day.slots).toHaveLength(10);
   });
 });
+
+describe("durações diferentes (serviços)", () => {
+  const RETORNO = 15;
+  const PROCEDIMENTO = 60;
+  // Quarta 2027-03-10: livre só 09:00–09:15 de manhã.
+  const busy = [
+    appt("a1", "2027-03-10T08:00:00-03:00", "2027-03-10T09:00:00-03:00"),
+    appt("a2", "2027-03-10T09:15:00-03:00", "2027-03-10T12:00:00-03:00"),
+  ];
+  const at = (startAt: string, durationMinutes: number, appointments: Appointment[] = busy) =>
+    checkSlotAvailability({ clinic, professional, appointments, startAt: new Date(startAt), durationMinutes, now });
+
+  test("retorno de 15 min encaixa onde procedimento de 60 min não cabe", () => {
+    expect(at("2027-03-10T09:00:00-03:00", RETORNO)).toEqual({ available: true });
+    expect(at("2027-03-10T09:00:00-03:00", PROCEDIMENTO)).toEqual({ available: false, reason: "horário já ocupado" });
+  });
+
+  test("fim do expediente: 11:45 cabe para 15 min, não para 60 min", () => {
+    expect(at("2027-03-10T11:45:00-03:00", RETORNO, [])).toEqual({ available: true });
+    expect(at("2027-03-10T11:45:00-03:00", PROCEDIMENTO, [])).toEqual({ available: false, reason: "fora do horário de atendimento" });
+  });
+
+  test("slots seguem a duração do serviço", () => {
+    const [day] = getAvailableSlots({
+      clinic, professional, appointments: busy, fromDate: "2027-03-10", toDate: "2027-03-10", durationMinutes: RETORNO, now,
+    });
+    expect(day!.slots.filter((s) => s < "2027-03-10T12")).toEqual(["2027-03-10T09:00:00-03:00"]);
+    const [procDay] = getAvailableSlots({
+      clinic, professional, appointments: [], fromDate: "2027-03-08", toDate: "2027-03-08", durationMinutes: PROCEDIMENTO, now,
+    });
+    expect(procDay!.slots.map((s) => s.slice(11, 16))).toEqual(["08:00", "09:00", "10:00", "11:00", "14:00", "15:00", "16:00", "17:00"]);
+  });
+});

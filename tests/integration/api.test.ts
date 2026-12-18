@@ -140,3 +140,47 @@ describe("POST /appointments e DELETE /appointments/:id", () => {
     expect((await del("nao-e-uuid")).status).toBe(400);
   });
 });
+
+describe("serviços com durações diferentes (serviceId)", () => {
+  const RETORNO = "00000000-0000-4000-8000-0000000000e2"; // 15 min
+  const PROCEDIMENTO = "00000000-0000-4000-8000-0000000000e3"; // 60 min
+  const UNKNOWN = "00000000-0000-4000-8000-00000000ffff";
+
+  test("GET com serviceId gera slots na duração do serviço", async () => {
+    const res = await get(`/professionals/${ANA}/availability?from=2027-01-12&to=2027-01-12&serviceId=${PROCEDIMENTO}`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as DaysBody & { durationMinutes: number };
+    expect(body.durationMinutes).toBe(60);
+    expect(times(body.days[0]!.slots)).toEqual(["08:00", "09:00", "10:00", "11:00", "14:00", "15:00", "16:00", "17:00"]);
+  });
+
+  test("sem serviceId mantém a duração padrão do profissional", async () => {
+    const body = (await (await get(`/professionals/${ANA}/availability?from=2027-01-12&to=2027-01-12`)).json()) as { durationMinutes: number };
+    expect(body.durationMinutes).toBe(30);
+  });
+
+  test("POST: retorno de 15 min encaixa entre consultas; procedimento de 60 min sobreposto é recusado", async () => {
+    // Seed: 11/01 09:00–09:30 e 10:00–10:30 marcadas.
+    const retorno = await post({ professionalId: ANA, patientName: "Paciente Fictício Retorno", startsAt: "2027-01-11T09:30", serviceId: RETORNO });
+    expect(retorno.status).toBe(201);
+    expect(await retorno.json()).toMatchObject({ startsAt: "2027-01-11T09:30:00-03:00", endsAt: "2027-01-11T09:45:00-03:00" });
+
+    const proc = await post({ professionalId: ANA, patientName: "Paciente Fictício Procedimento", startsAt: "2027-01-11T09:45", serviceId: PROCEDIMENTO });
+    expect(proc.status).toBe(409);
+    expect(await proc.json()).toEqual({ error: "CONFLICT", reason: "horário já ocupado" });
+  });
+
+  test("serviceId inexistente -> 404 com motivo; inválido -> 400", async () => {
+    const avail = await get(`/professionals/${ANA}/availability?from=2027-01-12&to=2027-01-12&serviceId=${UNKNOWN}`);
+    expect(avail.status).toBe(404);
+    expect(await avail.json()).toEqual({ error: "NOT_FOUND", reason: "serviço não encontrado" });
+
+    const created = await post({ professionalId: ANA, patientName: "Paciente Fictício", startsAt: "2027-01-12T15:00", serviceId: UNKNOWN });
+    expect(created.status).toBe(404);
+    expect(await created.json()).toEqual({ error: "NOT_FOUND", reason: "serviço não encontrado" });
+
+    const bad = await post({ professionalId: ANA, patientName: "Paciente Fictício", startsAt: "2027-01-12T15:00", serviceId: "x" });
+    expect(bad.status).toBe(400);
+    expect(((await bad.json()) as { reason: string }).reason).toContain("serviceId");
+  });
+});

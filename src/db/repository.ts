@@ -1,7 +1,7 @@
 import { and, eq, gt, lt, or } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { Appointment, Block, Clinic, Professional, WorkingHours } from "../domain/types";
-import { appointments, blocks, clinics, professionals, workingHours } from "./schema";
+import { appointments, blocks, clinics, professionals, services, workingHours } from "./schema";
 
 /** Qualquer banco Drizzle/Postgres (postgres.js em produção, PGlite nos testes). */
 export type Db = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
@@ -33,6 +33,13 @@ export async function loadContext(db: Db, professionalId: string): Promise<{ cli
     clinic: { ...row.c, blocks: blockRows.filter((b) => b.clinicId).map(toBlock) },
     professional: { ...row.p, workingHours: schedule, blocks: blockRows.filter((b) => b.professionalId).map(toBlock) },
   };
+}
+
+/** Duração do serviço, ou a padrão do profissional se `serviceId` não veio; `null` se o serviço não existe. */
+export async function resolveDuration(db: Db, serviceId: string | undefined, professional: Professional): Promise<number | null> {
+  if (!serviceId) return professional.defaultDurationMinutes;
+  const [row] = await db.select({ d: services.durationMinutes }).from(services).where(eq(services.id, serviceId));
+  return row?.d ?? null;
 }
 
 /** Consultas SCHEDULED do profissional que tocam o intervalo [from, to). */

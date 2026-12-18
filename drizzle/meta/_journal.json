@@ -15,6 +15,13 @@
       "when": 1797618201417,
       "tag": "0001_no_overlapping_appointments",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797622401283,
+      "tag": "0002_services",
+      "breakpoints": true
     }
   ]
 }

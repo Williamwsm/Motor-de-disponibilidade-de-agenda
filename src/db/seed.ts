@@ -1,5 +1,5 @@
 import type { Db } from "./repository";
-import { appointments, blocks, clinics, professionals, workingHours } from "./schema";
+import { appointments, blocks, clinics, professionals, services, workingHours } from "./schema";
 
 // Dados 100% fictícios. IDs fixos + ON CONFLICT DO NOTHING tornam o seed idempotente.
 const CLINIC = "00000000-0000-4000-8000-000000000001";
@@ -15,6 +15,12 @@ export async function seed(db: Db): Promise<void> {
     await tx.insert(professionals).values([
       { id: ANA, clinicId: CLINIC, name: "Dra. Ana Fictícia", specialty: "Clínica Geral", defaultDurationMinutes: 30 },
       { id: BRUNO, clinicId: CLINIC, name: "Dr. Bruno Exemplo", specialty: "Pediatria", defaultDurationMinutes: 45 },
+    ]).onConflictDoNothing();
+
+    await tx.insert(services).values([
+      { id: "00000000-0000-4000-8000-0000000000e1", name: "Consulta", durationMinutes: 30 },
+      { id: "00000000-0000-4000-8000-0000000000e2", name: "Retorno", durationMinutes: 15 },
+      { id: "00000000-0000-4000-8000-0000000000e3", name: "Procedimento", durationMinutes: 60 },
     ]).onConflictDoNothing();
 
     const weekdays = [1, 2, 3, 4, 5];

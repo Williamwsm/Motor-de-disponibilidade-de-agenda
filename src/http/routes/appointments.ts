@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { checkSlotAvailability, REASONS } from "../../domain/availability-engine";
 import { formatInZone, localToUtc } from "../../domain/timezone";
-import { cancelAppointment, insertAppointment, isOverlapViolation, loadContext, loadScheduledAppointments } from "../../db/repository";
+import { cancelAppointment, insertAppointment, isOverlapViolation, loadContext, loadScheduledAppointments, resolveDuration } from "../../db/repository";
 import { createAppointmentBody, describeIssues, uuidParam } from "../schemas";
 import type { Deps } from "../app";
 
@@ -14,21 +14,23 @@ export function appointmentsRoutes({ db, now }: Deps) {
     .post("/", async (c) => {
       const body = createAppointmentBody.safeParse(await c.req.json().catch(() => undefined));
       if (!body.success) return c.json({ error: "VALIDATION_ERROR", reason: describeIssues(body.error) }, 400);
-      const { professionalId, patientName, startsAt: rawStart } = body.data;
+      const { professionalId, patientName, startsAt: rawStart, serviceId } = body.data;
 
       const ctx = await loadContext(db, professionalId);
       if (!ctx) return c.json({ error: "NOT_FOUND", reason: "profissional não encontrado" }, 404);
       const zone = ctx.clinic.timezone;
+      const durationMinutes = await resolveDuration(db, serviceId, ctx.professional);
+      if (durationMinutes === null) return c.json({ error: "NOT_FOUND", reason: "serviço não encontrado" }, 404);
 
       // Sem offset = hora local da clínica.
       const [datePart, timePart] = rawStart.split("T") as [string, string];
       const startAt = HAS_OFFSET.test(rawStart) ? new Date(rawStart) : localToUtc(datePart, timePart, zone);
-      const endAt = new Date(startAt.getTime() + ctx.professional.defaultDurationMinutes * MINUTE);
+      const endAt = new Date(startAt.getTime() + durationMinutes * MINUTE);
 
       const appointments = await loadScheduledAppointments(
         db, professionalId, new Date(startAt.getTime() - DAY_MS), new Date(endAt.getTime() + DAY_MS),
       );
-      const result = checkSlotAvailability({ ...ctx, appointments, startAt, now: now() });
+      const result = checkSlotAvailability({ ...ctx, appointments, startAt, durationMinutes, now: now() });
       if (!result.available) {
         return result.reason === REASONS.occupied
           ? c.json({ error: "CONFLICT", reason: result.reason }, 409)

@@ -22,6 +22,13 @@ export const professionals = pgTable("professionals", {
   defaultDurationMinutes: integer("default_duration_minutes").notNull(),
 }, (t) => [check("professionals_duration_positive", sql`${t.defaultDurationMinutes} > 0`)]);
 
+/** Tipos de atendimento com duração própria (consulta, retorno, procedimento). */
+export const services = pgTable("services", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  durationMinutes: integer("duration_minutes").notNull(),
+}, (t) => [check("services_duration_positive", sql`${t.durationMinutes} > 0`)]);
+
 /** Zero, um ou mais intervalos por dia da semana (`0` = domingo). */
 export const workingHours = pgTable("working_hours", {
   id: uuid("id").primaryKey().defaultRandom(),

@@ -47,6 +47,9 @@ bun run typecheck
 | Clínica Exemplo Saúde | `00000000-0000-4000-8000-000000000001` | `America/Sao_Paulo`, antecedência 120 min, horizonte 60 dias, **Carnaval** 08–10/02/2027 |
 | Dra. Ana Fictícia | `00000000-0000-4000-8000-0000000000a1` | seg–sex 08–12 e 14–18, consultas de 30 min, **Reunião** 13/01/2027 14–16 |
 | Dr. Bruno Exemplo | `00000000-0000-4000-8000-0000000000b1` | ter e qui 13–20, sáb 08–12, consultas de 45 min, **Congresso** 25–29/01/2027 |
+| Serviço Consulta | `00000000-0000-4000-8000-0000000000e1` | 30 min |
+| Serviço Retorno | `00000000-0000-4000-8000-0000000000e2` | 15 min |
+| Serviço Procedimento | `00000000-0000-4000-8000-0000000000e3` | 60 min |
 
 Consultas do seed (Dra. Ana): 11/01/2027 às 09:00 e 10:00 (marcadas) e 12/01/2027 às 08:00 (cancelada). As datas são fixas em jan/2027; como a API usa o relógio real, os exemplos valem enquanto essas datas estiverem dentro do horizonte de 60 dias.
 
@@ -56,7 +59,7 @@ Consultas do seed (Dra. Ana): 11/01/2027 às 09:00 e 10:00 (marcadas) e 12/01/20
 src/domain/   motor puro: types.ts, timezone.ts, availability-engine.ts
 src/db/       schema Drizzle, conexão, repository (linhas -> tipos do domínio), seed
 src/http/     app Hono (createApp({ db, now })), schemas Zod, rotas
-drizzle/      migrations SQL (0001 = btree_gist + EXCLUDE constraint)
+drizzle/      migrations SQL (0001 = btree_gist + EXCLUDE constraint, 0002 = services)
 tests/        domain/ (motor, sem banco) e integration/ (API e concorrência)
 ```
 
@@ -80,6 +83,7 @@ O banco recusa atomicamente qualquer sobreposição, de qualquer origem. O `[)` 
 **Outros trade-offs.**
 - Os testes de integração usam PGlite (PostgreSQL compilado para WASM) em vez de Docker: o `bun test` roda em qualquer máquina, com Postgres de verdade (constraints, `btree_gist`, `timestamptz`). Como o PGlite tem uma conexão só, a corrida acontece pela intercalação das requisições entre o `SELECT` e o `INSERT`, e não por conexões em paralelo.
 - Os slots são gerados em passos da duração da consulta a partir do início de cada intervalo. Um horário fora dessa grade (ex.: 08:07) é aceito no `POST` se couber e estiver livre.
+- Com `serviceId`, a grade de slots usa a duração do serviço (retorno de 15 min gera slots a cada 15 min). A constraint anti-marcação-dupla independe da duração, porque compara os instantes reais de início e fim.
 - `GET availability` aceita no máximo 31 dias por requisição, para limitar o custo de uma única chamada.
 
 ## 4. O que foi feito vs. o que ficou de fora
@@ -89,13 +93,14 @@ O banco recusa atomicamente qualquer sobreposição, de qualquer origem. O `[)` 
 - as 3 rotas (disponibilidade, marcação, cancelamento) com validação Zod e erros no formato `{ error, reason }`;
 - PostgreSQL + Drizzle com migrations e constraints de integridade;
 - seed fictício e idempotente;
+- **bônus:** serviços com durações diferentes (`serviceId` opcional; sem ele vale a duração padrão do profissional);
 - proteção contra marcação dupla no banco, com teste de concorrência;
 - testes do motor (casos de borda: fim de expediente, bloqueio parcial, cancelada, antecedência, horizonte, domingo, Carnaval, sobreposição parcial, fuso) e da API.
 
 **Ficou de fora, de propósito:**
 - **Autenticação e autorização.** Fora do escopo do desafio; em produção, a API estaria atrás de login e com permissão por clínica.
 - **Encaixe fora das regras.** Não há como "forçar" uma consulta fora do expediente ou sobre um bloqueio; seria uma rota administrativa à parte.
-- **Serviços com durações diferentes** (bônus opcional). Cada profissional tem uma duração padrão, usada em todas as consultas dele.
+- **Serviço por profissional.** Os serviços valem para qualquer profissional; não há restrição de quem oferece qual serviço.
 - **CRUD de clínicas, profissionais, expediente e bloqueios.** Os dados entram pelo seed; o desafio pede só as 3 rotas.
 - **Reagendamento, listagem de consultas e dados do paciente além do nome.** Reagendar = cancelar + marcar.
 - **Horário de verão.** O Brasil não o adota desde 2019. Num fuso com horário de verão, o Luxon resolve a conversão, mas não há testes para o horário que "some" ou "repete" na mudança.
@@ -116,6 +121,7 @@ curl "http://localhost:3000/professionals/00000000-0000-4000-8000-0000000000a1/a
 {
   "professionalId": "00000000-0000-4000-8000-0000000000a1",
   "timezone": "America/Sao_Paulo",
+  "durationMinutes": 30,
   "days": [
     { "date": "2027-01-10", "slots": [], "reason": "fora do horário de atendimento" },
     { "date": "2027-01-11", "slots": ["2027-01-11T08:00:00-03:00", "2027-01-11T08:30:00-03:00", "2027-01-11T09:30:00-03:00", "2027-01-11T10:30:00-03:00", "…", "2027-01-11T17:30:00-03:00"] },
@@ -173,9 +179,25 @@ Payload inválido (`"patientName":""`, `"startsAt":"amanhã"`), `400 Bad Request
 | Status | `error` | Quando |
 | --- | --- | --- |
 | 400 | `VALIDATION_ERROR` | entrada inválida (formato, data inexistente, `from > to`, intervalo > 31 dias, id não-UUID) |
-| 404 | `NOT_FOUND` | profissional, consulta ou rota inexistente |
+| 404 | `NOT_FOUND` | profissional, serviço, consulta ou rota inexistente |
 | 409 | `CONFLICT` | horário já ocupado (pelo motor ou pela constraint do banco) |
 | 422 | `SLOT_NOT_ALLOWED` | antecedência, horizonte, expediente ou bloqueio |
+
+### Serviços com durações diferentes: `serviceId` opcional
+
+Nas duas rotas, `serviceId` troca a duração padrão do profissional pela do serviço. Um retorno de 15 min encaixa entre as consultas de 09:00 e 10:00 do seed:
+
+```bash
+curl "http://localhost:3000/professionals/00000000-0000-4000-8000-0000000000a1/availability?from=2027-01-12&to=2027-01-12&serviceId=00000000-0000-4000-8000-0000000000e3"
+# 200: "durationMinutes": 60 e slots 08:00, 09:00, 10:00, 11:00, 14:00 … 17:00
+
+curl -i -X POST http://localhost:3000/appointments \
+  -H "content-type: application/json" \
+  -d '{"professionalId":"00000000-0000-4000-8000-0000000000a1","patientName":"Paciente Fictício Retorno","startsAt":"2027-01-11T09:30","serviceId":"00000000-0000-4000-8000-0000000000e2"}'
+# 201: "startsAt": "2027-01-11T09:30:00-03:00", "endsAt": "2027-01-11T09:45:00-03:00"
+```
+
+`serviceId` inexistente gera `404 { "error": "NOT_FOUND", "reason": "serviço não encontrado" }`.
 
 ### Cancelamento: `DELETE /appointments/:id`
 
