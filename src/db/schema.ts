@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, date, index, integer, pgEnum, pgTable, smallint, text, time, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { check, date, index, integer, pgEnum, pgTable, primaryKey, smallint, text, time, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 export const appointmentStatus = pgEnum("appointment_status", ["SCHEDULED", "CANCELED"]);
 
@@ -28,6 +28,12 @@ export const services = pgTable("services", {
   name: text("name").notNull(),
   durationMinutes: integer("duration_minutes").notNull(),
 }, (t) => [check("services_duration_positive", sql`${t.durationMinutes} > 0`)]);
+
+/** Quais serviços cada profissional atende. */
+export const professionalServices = pgTable("professional_services", {
+  professionalId: uuid("professional_id").notNull().references(() => professionals.id),
+  serviceId: uuid("service_id").notNull().references(() => services.id),
+}, (t) => [primaryKey({ columns: [t.professionalId, t.serviceId] })]);
 
 /** Zero, um ou mais intervalos por dia da semana (`0` = domingo). */
 export const workingHours = pgTable("working_hours", {
@@ -62,6 +68,8 @@ export const appointments = pgTable("appointments", {
   id: uuid("id").primaryKey().defaultRandom(),
   professionalId: uuid("professional_id").notNull().references(() => professionals.id),
   patientName: text("patient_name").notNull(),
+  /** Serviço marcado; nulo = duração padrão do profissional. */
+  serviceId: uuid("service_id").references(() => services.id),
   startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
   endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
   status: appointmentStatus("status").notNull().default("SCHEDULED"),

@@ -1,7 +1,7 @@
 import { and, eq, gt, lt, or } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { Appointment, Block, Clinic, Professional, WorkingHours } from "../domain/types";
-import { appointments, blocks, clinics, professionals, services, workingHours } from "./schema";
+import { appointments, blocks, clinics, professionals, professionalServices, services, workingHours } from "./schema";
 
 /** Qualquer banco Drizzle/Postgres (postgres.js em produção, PGlite nos testes). */
 export type Db = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
@@ -35,12 +35,30 @@ export async function loadContext(db: Db, professionalId: string): Promise<{ cli
   };
 }
 
-/** Duração do serviço, ou a padrão do profissional se `serviceId` não veio; `null` se o serviço não existe. */
-export async function resolveDuration(db: Db, serviceId: string | undefined, professional: Professional): Promise<number | null> {
+/**
+ * Duração do serviço, ou a padrão do profissional se `serviceId` não veio.
+ * `"not_found"`: serviço não existe. `"not_offered"`: existe, mas o profissional não o atende.
+ */
+export async function resolveDuration(
+  db: Db, serviceId: string | undefined, professional: Professional,
+): Promise<number | "not_found" | "not_offered"> {
   if (!serviceId) return professional.defaultDurationMinutes;
-  const [row] = await db.select({ d: services.durationMinutes }).from(services).where(eq(services.id, serviceId));
-  return row?.d ?? null;
+  const [row] = await db
+    .select({ duration: services.durationMinutes, offered: professionalServices.serviceId })
+    .from(services)
+    .leftJoin(professionalServices, and(
+      eq(professionalServices.serviceId, services.id),
+      eq(professionalServices.professionalId, professional.id),
+    ))
+    .where(eq(services.id, serviceId));
+  if (!row) return "not_found";
+  return row.offered ? row.duration : "not_offered";
 }
+
+export const SERVICE_REASONS = {
+  not_found: "serviço não encontrado",
+  not_offered: "profissional não atende este serviço",
+} as const;
 
 /** Consultas SCHEDULED do profissional que tocam o intervalo [from, to). */
 export async function loadScheduledAppointments(db: Db, professionalId: string, from: Date, to: Date): Promise<Appointment[]> {
@@ -58,7 +76,9 @@ export function isOverlapViolation(err: unknown): boolean {
   return e?.code === "23P01" || e?.cause?.code === "23P01"; // drizzle embrulha o erro do driver em `cause`
 }
 
-export async function insertAppointment(db: Db, data: { professionalId: string; patientName: string; startsAt: Date; endsAt: Date }) {
+export async function insertAppointment(
+  db: Db, data: { professionalId: string; patientName: string; startsAt: Date; endsAt: Date; serviceId?: string },
+) {
   const [row] = await db.insert(appointments).values(data).returning();
   return row!;
 }

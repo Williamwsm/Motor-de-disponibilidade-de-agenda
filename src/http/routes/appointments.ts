@@ -1,7 +1,9 @@
 import { Hono } from "hono";
 import { checkSlotAvailability, REASONS } from "../../domain/availability-engine";
 import { formatInZone, localToUtc } from "../../domain/timezone";
-import { cancelAppointment, insertAppointment, isOverlapViolation, loadContext, loadScheduledAppointments, resolveDuration } from "../../db/repository";
+import {
+  cancelAppointment, insertAppointment, isOverlapViolation, loadContext, loadScheduledAppointments, resolveDuration, SERVICE_REASONS,
+} from "../../db/repository";
 import { createAppointmentBody, describeIssues, uuidParam } from "../schemas";
 import type { Deps } from "../app";
 
@@ -20,7 +22,8 @@ export function appointmentsRoutes({ db, now }: Deps) {
       if (!ctx) return c.json({ error: "NOT_FOUND", reason: "profissional não encontrado" }, 404);
       const zone = ctx.clinic.timezone;
       const durationMinutes = await resolveDuration(db, serviceId, ctx.professional);
-      if (durationMinutes === null) return c.json({ error: "NOT_FOUND", reason: "serviço não encontrado" }, 404);
+      if (durationMinutes === "not_found") return c.json({ error: "NOT_FOUND", reason: SERVICE_REASONS.not_found }, 404);
+      if (durationMinutes === "not_offered") return c.json({ error: "SLOT_NOT_ALLOWED", reason: SERVICE_REASONS.not_offered }, 422);
 
       // Sem offset = hora local da clínica.
       const [datePart, timePart] = rawStart.split("T") as [string, string];
@@ -38,13 +41,13 @@ export function appointmentsRoutes({ db, now }: Deps) {
       }
 
       // A checagem acima dá o motivo detalhado; a EXCLUDE constraint garante a corrida entre check e insert.
-      const row = await insertAppointment(db, { professionalId, patientName, startsAt: startAt, endsAt: endAt }).catch((err) => {
+      const row = await insertAppointment(db, { professionalId, patientName, startsAt: startAt, endsAt: endAt, serviceId }).catch((err) => {
         if (isOverlapViolation(err)) return null;
         throw err;
       });
       if (!row) return c.json({ error: "CONFLICT", reason: REASONS.occupied }, 409);
       return c.json({
-        id: row.id, professionalId, patientName, status: row.status,
+        id: row.id, professionalId, patientName, status: row.status, ...(row.serviceId ? { serviceId: row.serviceId } : {}),
         startsAt: formatInZone(row.startsAt, zone), endsAt: formatInZone(row.endsAt, zone),
       }, 201);
     })

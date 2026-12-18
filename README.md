@@ -51,7 +51,9 @@ bun run typecheck
 | Serviço Retorno | `00000000-0000-4000-8000-0000000000e2` | 15 min |
 | Serviço Procedimento | `00000000-0000-4000-8000-0000000000e3` | 60 min |
 
-Consultas do seed (Dra. Ana): 11/01/2027 às 09:00 e 10:00 (marcadas) e 12/01/2027 às 08:00 (cancelada). As datas são fixas em jan/2027; como a API usa o relógio real, os exemplos valem enquanto essas datas estiverem dentro do horizonte de 60 dias.
+Consultas do seed (Dra. Ana): 11/01/2027 às 09:00 e 10:00 (marcadas) e 12/01/2027 às 08:00 (cancelada). As datas são fixas em jan/2027; como a API usa o relógio real, os exemplos valem enquanto essas datas estiverem dentro do horizonte de 60 dias. Depois disso, popule um banco limpo com `bun run db:seed -- --relative`: todas as datas andam semanas inteiras para depois de hoje, mantendo dia da semana e horário (os testes continuam usando as datas fixas).
+
+Serviços por profissional: a Dra. Ana atende Consulta, Retorno e Procedimento; o Dr. Bruno atende Consulta e Retorno.
 
 ### Estrutura
 
@@ -59,7 +61,7 @@ Consultas do seed (Dra. Ana): 11/01/2027 às 09:00 e 10:00 (marcadas) e 12/01/20
 src/domain/   motor puro: types.ts, timezone.ts, availability-engine.ts
 src/db/       schema Drizzle, conexão, repository (linhas -> tipos do domínio), seed
 src/http/     app Hono (createApp({ db, now })), schemas Zod, rotas
-drizzle/      migrations SQL (0001 = btree_gist + EXCLUDE constraint, 0002 = services)
+drizzle/      migrations SQL (0001 = btree_gist + EXCLUDE constraint, 0002 = services, 0003 = vínculo profissional × serviço e service_id na consulta)
 tests/        domain/ (motor, sem banco) e integration/ (API e concorrência)
 ```
 
@@ -68,6 +70,8 @@ tests/        domain/ (motor, sem banco) e integration/ (API e concorrência)
 **Motor como função pura.** `checkSlotAvailability` e `getAvailableSlots` (`src/domain/availability-engine.ts`) recebem tudo por parâmetro (clínica, profissional, consultas, `now`) e não importam Hono, Drizzle nem banco. As regras são testadas isoladamente, em milissegundos. A camada HTTP só valida a entrada (Zod), busca os dados, chama o motor e grava. `getAvailableSlots` reaproveita `checkSlotAvailability` para cada horário candidato, então a regra existe em um lugar só.
 
 **Fuso horário explícito.** O banco guarda instantes em `timestamptz` (UTC) e a clínica tem um campo `timezone`. Toda conversão fica em `src/domain/timezone.ts` (único arquivo que usa Luxon): expediente e bloqueios ("08:00", "2027-02-08") são interpretados no fuso da clínica, e os horários saem da API com offset (`2027-01-11T08:00:00-03:00`). Isso cobre a virada de dia (22:30 em São Paulo já é o dia seguinte em UTC). No `POST`, `startsAt` aceita hora local da clínica (`2027-01-11T11:00`) ou um instante com offset (`2027-01-11T14:00:00Z`).
+
+**Horário de verão.** O Brasil não o adota desde 2019, mas o motor aceita qualquer fuso IANA e segue a política "compatible" do `Temporal` do JavaScript. Um horário local que não existe (início do horário de verão, 02:30 em Nova York) avança pelo tamanho do salto (03:30). Um horário ambíguo (fim do horário de verão, 01:30 acontece duas vezes) usa a **primeira** ocorrência. Com isso, um expediente 00:00–04:00 vira 3h reais no dia da ida e 5h no dia da volta, sem slot fantasma. Os testes cobrem `America/New_York` nas duas transições de 2027.
 
 **Relógio injetável.** Antecedência e horizonte dependem de "agora". O motor recebe `now: Date` e a API recebe `now: () => Date` em `createApp({ db, now })`. Só o entrypoint usa o relógio real, e os testes fixam o instante, por isso são determinísticos.
 
@@ -81,7 +85,7 @@ WHERE (status = 'SCHEDULED')
 O banco recusa atomicamente qualquer sobreposição, de qualquer origem. O `[)` deixa consultas encostadas (09:00–09:30 e 09:30–10:00) coexistirem, e o `WHERE` faz uma consulta cancelada deixar de ocupar o horário. A API checa primeiro pelo motor (para devolver motivos como "Carnaval") e, se o `INSERT` falhar com `23P01` (`exclusion_violation`), responde `409 "horário já ocupado"`. O teste `tests/integration/concurrency.test.ts` dispara requisições simultâneas; sem a constraint ele falha (consultas duplicadas), com ela exatamente uma passa.
 
 **Outros trade-offs.**
-- Os testes de integração usam PGlite (PostgreSQL compilado para WASM) em vez de Docker: o `bun test` roda em qualquer máquina, com Postgres de verdade (constraints, `btree_gist`, `timestamptz`). Como o PGlite tem uma conexão só, a corrida acontece pela intercalação das requisições entre o `SELECT` e o `INSERT`, e não por conexões em paralelo.
+- Os testes de integração usam PGlite (PostgreSQL compilado para WASM) em vez de Docker: o `bun test` roda em qualquer máquina, com Postgres de verdade (constraints, `btree_gist`, `timestamptz`). Como o PGlite tem uma conexão só, a corrida acontece pela intercalação das requisições entre o `SELECT` e o `INSERT`, e não por conexões em paralelo. Para rodar os testes de integração num Postgres real, com conexões paralelas de verdade, defina `TEST_DATABASE_URL` apontando para um banco **só de testes** (as tabelas são esvaziadas): `TEST_DATABASE_URL=postgres://agenda:agenda@localhost:5433/agenda_test bun test`.
 - Os slots são gerados em passos da duração da consulta a partir do início de cada intervalo. Um horário fora dessa grade (ex.: 08:07) é aceito no `POST` se couber e estiver livre.
 - Com `serviceId`, a grade de slots usa a duração do serviço (retorno de 15 min gera slots a cada 15 min). A constraint anti-marcação-dupla independe da duração, porque compara os instantes reais de início e fim.
 - `GET availability` aceita no máximo 31 dias por requisição, para limitar o custo de uma única chamada.
@@ -93,17 +97,16 @@ O banco recusa atomicamente qualquer sobreposição, de qualquer origem. O `[)` 
 - as 3 rotas (disponibilidade, marcação, cancelamento) com validação Zod e erros no formato `{ error, reason }`;
 - PostgreSQL + Drizzle com migrations e constraints de integridade;
 - seed fictício e idempotente;
-- **bônus:** serviços com durações diferentes (`serviceId` opcional; sem ele vale a duração padrão do profissional);
+- **bônus:** serviços com durações diferentes (`serviceId` opcional; sem ele vale a duração padrão do profissional), com vínculo de quais serviços cada profissional atende e o serviço gravado na consulta (`service_id`);
+- horário de verão com regra explícita e testada (ver seção 3);
 - proteção contra marcação dupla no banco, com teste de concorrência;
 - testes do motor (casos de borda: fim de expediente, bloqueio parcial, cancelada, antecedência, horizonte, domingo, Carnaval, sobreposição parcial, fuso) e da API.
 
 **Ficou de fora, de propósito:**
 - **Autenticação e autorização.** Fora do escopo do desafio; em produção, a API estaria atrás de login e com permissão por clínica.
 - **Encaixe fora das regras.** Não há como "forçar" uma consulta fora do expediente ou sobre um bloqueio; seria uma rota administrativa à parte.
-- **Serviço por profissional.** Os serviços valem para qualquer profissional; não há restrição de quem oferece qual serviço.
 - **CRUD de clínicas, profissionais, expediente e bloqueios.** Os dados entram pelo seed; o desafio pede só as 3 rotas.
 - **Reagendamento, listagem de consultas e dados do paciente além do nome.** Reagendar = cancelar + marcar.
-- **Horário de verão.** O Brasil não o adota desde 2019. Num fuso com horário de verão, o Luxon resolve a conversão, mas não há testes para o horário que "some" ou "repete" na mudança.
 
 ## 5. Exemplos (`curl` + resposta)
 
@@ -197,7 +200,7 @@ curl -i -X POST http://localhost:3000/appointments \
 # 201: "startsAt": "2027-01-11T09:30:00-03:00", "endsAt": "2027-01-11T09:45:00-03:00"
 ```
 
-`serviceId` inexistente gera `404 { "error": "NOT_FOUND", "reason": "serviço não encontrado" }`.
+Com `serviceId`, o `201` devolve também `"serviceId"`, que fica gravado na consulta. `serviceId` inexistente gera `404 { "error": "NOT_FOUND", "reason": "serviço não encontrado" }`; um serviço que o profissional não atende gera `422 { "error": "SLOT_NOT_ALLOWED", "reason": "profissional não atende este serviço" }`.
 
 ### Cancelamento: `DELETE /appointments/:id`
 

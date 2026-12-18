@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { getAvailableSlots } from "../../domain/availability-engine";
 import { localToUtc } from "../../domain/timezone";
-import { loadContext, loadScheduledAppointments, resolveDuration } from "../../db/repository";
+import { loadContext, loadScheduledAppointments, resolveDuration, SERVICE_REASONS } from "../../db/repository";
 import { availabilityQuery, describeIssues, uuidParam } from "../schemas";
 import type { Deps } from "../app";
 
@@ -19,7 +19,8 @@ export function professionalsRoutes({ db, now }: Deps) {
 
     const { from, to, serviceId } = query.data;
     const durationMinutes = await resolveDuration(db, serviceId, ctx.professional);
-    if (durationMinutes === null) return c.json({ error: "NOT_FOUND", reason: "serviço não encontrado" }, 404);
+    if (durationMinutes === "not_found") return c.json({ error: "NOT_FOUND", reason: SERVICE_REASONS.not_found }, 404);
+    if (durationMinutes === "not_offered") return c.json({ error: "SLOT_NOT_ALLOWED", reason: SERVICE_REASONS.not_offered }, 422);
 
     const zone = ctx.clinic.timezone;
     const appointments = await loadScheduledAppointments(

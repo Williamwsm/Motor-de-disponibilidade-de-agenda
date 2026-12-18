@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { checkSlotAvailability, getAvailableSlots } from "../../src/domain/availability-engine";
+import { localToUtc } from "../../src/domain/timezone";
 import type { Appointment, Clinic, Professional } from "../../src/domain/types";
 
 // Dados 100% fictícios.
@@ -189,5 +190,55 @@ describe("durações diferentes (serviços)", () => {
       clinic, professional, appointments: [], fromDate: "2027-03-08", toDate: "2027-03-08", durationMinutes: PROCEDIMENTO, now,
     });
     expect(procDay!.slots.map((s) => s.slice(11, 16))).toEqual(["08:00", "09:00", "10:00", "11:00", "14:00", "15:00", "16:00", "17:00"]);
+  });
+});
+
+describe("horário de verão (America/New_York)", () => {
+  // 2027: começa dom 14/03 (02:00 -> 03:00) e termina dom 07/11 (02:00 -> 01:00).
+  const ny: Clinic = { ...clinic, id: "clinica-ny-ficticia", timezone: "America/New_York", minAdvanceMinutes: 0, horizonDays: 365, blocks: [] };
+  const night: Professional = {
+    ...professional,
+    defaultDurationMinutes: 60,
+    workingHours: { 0: [{ start: "00:00", end: "04:00" }], 6: [{ start: "00:00", end: "04:00" }] },
+    blocks: [],
+  };
+  const nyNow = new Date("2027-03-01T12:00:00Z");
+  const slots = (date: string, prof: Professional = night) =>
+    getAvailableSlots({ clinic: ny, professional: prof, appointments: [], fromDate: date, toDate: date, now: nyNow })[0]!.slots;
+
+  test("localToUtc: hora inexistente avança pelo salto; hora ambígua usa a primeira ocorrência", () => {
+    expect(localToUtc("2027-03-14", "02:30", "America/New_York").toISOString()).toBe("2027-03-14T07:30:00.000Z"); // = 03:30 EDT
+    expect(localToUtc("2027-11-07", "01:30", "America/New_York").toISOString()).toBe("2027-11-07T05:30:00.000Z"); // 1ª 01:30 (EDT)
+    expect(localToUtc("2027-11-07", "02:00", "America/New_York").toISOString()).toBe("2027-11-07T07:00:00.000Z"); // já EST
+    expect(localToUtc("2027-07-01", "10:00", "America/New_York").toISOString()).toBe("2027-07-01T14:00:00.000Z"); // dia comum
+  });
+
+  test("offset muda na virada: sábado em EST (-05:00), domingo já em EDT (-04:00) depois das 03:00", () => {
+    expect(slots("2027-03-13")).toEqual([
+      "2027-03-13T00:00:00-05:00", "2027-03-13T01:00:00-05:00", "2027-03-13T02:00:00-05:00", "2027-03-13T03:00:00-05:00",
+    ]);
+  });
+
+  test("início do horário de verão: expediente 00–04 tem 3h reais, sem slot fantasma às 02:00", () => {
+    expect(slots("2027-03-14")).toEqual(["2027-03-14T00:00:00-05:00", "2027-03-14T01:00:00-05:00", "2027-03-14T03:00:00-04:00"]);
+  });
+
+  test("fim do horário de verão: expediente 00–04 tem 5h reais e a hora 01:00 aparece duas vezes (instantes distintos)", () => {
+    const fallNow = new Date("2027-11-01T12:00:00Z");
+    const fall = getAvailableSlots({ clinic: ny, professional: night, appointments: [], fromDate: "2027-11-07", toDate: "2027-11-07", now: fallNow })[0]!.slots;
+    expect(fall).toEqual([
+      "2027-11-07T00:00:00-04:00", "2027-11-07T01:00:00-04:00", "2027-11-07T01:00:00-05:00", "2027-11-07T02:00:00-05:00", "2027-11-07T03:00:00-05:00",
+    ]);
+  });
+
+  test("bloqueio 01:00–02:00 no dia ambíguo cobre a primeira hora 01:00 (regra explícita)", () => {
+    const blocked = { ...night, blocks: [{ from: "2027-11-07", to: "2027-11-07", start: "01:00", end: "02:00", reason: "Manutenção" }] };
+    const at = (iso: string) => checkSlotAvailability({
+      clinic: ny, professional: blocked, appointments: [], startAt: new Date(iso), now: new Date("2027-11-01T12:00:00Z"),
+    });
+    // Bloqueio = 05:00Z (01:00 EDT) até 07:00Z (02:00 EST): as duas horas 01:00 ficam bloqueadas.
+    expect(at("2027-11-07T05:00:00Z")).toEqual({ available: false, reason: "horário indisponível: Manutenção" });
+    expect(at("2027-11-07T06:00:00Z")).toEqual({ available: false, reason: "horário indisponível: Manutenção" });
+    expect(at("2027-11-07T07:00:00Z")).toEqual({ available: true });
   });
 });

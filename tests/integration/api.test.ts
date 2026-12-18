@@ -1,4 +1,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
+import type { Db } from "../../src/db/repository";
+import { appointments } from "../../src/db/schema";
 import { createApp } from "../../src/http/app";
 import { ANA, BRUNO, createTestDb } from "./test-db";
 
@@ -6,9 +9,11 @@ import { ANA, BRUNO, createTestDb } from "./test-db";
 // 11/01 consultas 09:00 e 10:00; 12/01 08:00 CANCELED; 13/01 Reunião 14–16; Carnaval 08–10/02.
 const NOW = new Date("2027-01-04T12:00:00Z");
 let app: ReturnType<typeof createApp>;
+let db: Db;
 
 beforeAll(async () => {
-  app = createApp({ db: await createTestDb(), now: () => NOW });
+  db = await createTestDb();
+  app = createApp({ db, now: () => NOW });
 });
 
 const get = (path: string) => app.request(path);
@@ -182,5 +187,33 @@ describe("serviços com durações diferentes (serviceId)", () => {
     const bad = await post({ professionalId: ANA, patientName: "Paciente Fictício", startsAt: "2027-01-12T15:00", serviceId: "x" });
     expect(bad.status).toBe(400);
     expect(((await bad.json()) as { reason: string }).reason).toContain("serviceId");
+  });
+
+  test("profissional que não atende o serviço -> 422 com motivo (Bruno não faz procedimento)", async () => {
+    const avail = await get(`/professionals/${BRUNO}/availability?from=2027-01-12&to=2027-01-12&serviceId=${PROCEDIMENTO}`);
+    expect(avail.status).toBe(422);
+    expect(await avail.json()).toEqual({ error: "SLOT_NOT_ALLOWED", reason: "profissional não atende este serviço" });
+
+    const created = await post({ professionalId: BRUNO, patientName: "Paciente Fictício", startsAt: "2027-01-14T15:00", serviceId: PROCEDIMENTO });
+    expect(created.status).toBe(422);
+    expect(await created.json()).toEqual({ error: "SLOT_NOT_ALLOWED", reason: "profissional não atende este serviço" });
+
+    expect((await post({ professionalId: BRUNO, patientName: "Paciente Fictício", startsAt: "2027-01-14T15:00", serviceId: RETORNO })).status).toBe(201);
+  });
+
+  test("service_id é gravado na consulta e devolvido no 201; sem serviço fica nulo", async () => {
+    const withService = await post({ professionalId: ANA, patientName: "Paciente Fictício Serviço", startsAt: "2027-01-15T08:00", serviceId: PROCEDIMENTO });
+    expect(withService.status).toBe(201);
+    const a = (await withService.json()) as { id: string; serviceId?: string; endsAt: string };
+    expect(a.serviceId).toBe(PROCEDIMENTO);
+    expect(a.endsAt).toBe("2027-01-15T09:00:00-03:00");
+    const [row] = await db.select().from(appointments).where(eq(appointments.id, a.id));
+    expect(row!.serviceId).toBe(PROCEDIMENTO);
+
+    const without = await post({ professionalId: ANA, patientName: "Paciente Fictício Padrão", startsAt: "2027-01-15T10:00" });
+    const b = (await without.json()) as { id: string; serviceId?: string };
+    expect(b.serviceId).toBeUndefined();
+    const [rowB] = await db.select().from(appointments).where(eq(appointments.id, b.id));
+    expect(rowB!.serviceId).toBeNull();
   });
 });

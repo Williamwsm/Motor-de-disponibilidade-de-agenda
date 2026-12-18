@@ -1,10 +1,21 @@
 import { DateTime } from "luxon";
 import type { LocalDate, LocalTime } from "./types";
 
-/** Converte data + hora locais no fuso `zone` para o instante UTC correspondente. */
+/**
+ * Converte data + hora locais no fuso `zone` para o instante UTC correspondente.
+ * Horário de verão (mesma política "compatible" do Temporal):
+ * - hora inexistente (início do horário de verão) avança pelo tamanho do salto: 02:30 -> 03:30;
+ * - hora ambígua (fim do horário de verão) usa a PRIMEIRA ocorrência (offset de verão).
+ */
 export function localToUtc(date: LocalDate, time: LocalTime, zone: string): Date {
   const dt = DateTime.fromISO(`${date}T${time}`, { zone });
   if (!dt.isValid) throw new RangeError(`data/hora/fuso inválido: ${date} ${time} ${zone} (${dt.invalidExplanation})`);
+  // Luxon resolve a hora ambígua pela segunda ocorrência; se a mesma hora local existiu antes com o offset anterior, usa ela.
+  const previousOffset = DateTime.fromMillis(dt.toMillis() - 86_400_000, { zone }).offset;
+  if (previousOffset > dt.offset) {
+    const earlier = DateTime.fromMillis(dt.toMillis() - (previousOffset - dt.offset) * 60_000, { zone });
+    if (earlier.toISO({ includeOffset: false }) === dt.toISO({ includeOffset: false })) return earlier.toJSDate();
+  }
   return dt.toJSDate();
 }
 
