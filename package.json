@@ -1,0 +1,26 @@
+{
+  "name": "motor-disponibilidade-agenda",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "echo \"db:migrate: configurado na Task 004\"",
+    "db:seed": "echo \"db:seed: configurado na Task 004\""
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.3",
+    "luxon": "^3.7.2",
+    "postgres": "^4.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "@types/luxon": "^3.7.6",
+    "drizzle-kit": "^0.31.11",
+    "typescript": "^7.1.2"
+  }
+}
