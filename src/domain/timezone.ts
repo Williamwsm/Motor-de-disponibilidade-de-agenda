@@ -20,6 +20,11 @@ export function formatInZone(instant: Date, zone: string): string {
   return DateTime.fromJSDate(instant, { zone }).toISO({ suppressMilliseconds: true })!;
 }
 
+/** `true` se `YYYY-MM-DD` é uma data de calendário existente (recusa `2027-02-31`). */
+export function isValidLocalDate(date: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && DateTime.fromISO(date, { zone: "UTC" }).isValid;
+}
+
 /** Dia da semana (`0` = domingo) de uma data local. */
 export function weekdayOf(date: LocalDate): number {
   return DateTime.fromISO(date, { zone: "UTC" }).weekday % 7;

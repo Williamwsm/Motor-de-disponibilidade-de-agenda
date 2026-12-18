@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { checkSlotAvailability, REASONS } from "../../domain/availability-engine";
 import { formatInZone, localToUtc } from "../../domain/timezone";
-import { cancelAppointment, insertAppointment, loadContext, loadScheduledAppointments } from "../../db/repository";
+import { cancelAppointment, insertAppointment, isOverlapViolation, loadContext, loadScheduledAppointments } from "../../db/repository";
 import { createAppointmentBody, describeIssues, uuidParam } from "../schemas";
 import type { Deps } from "../app";
 
@@ -31,11 +31,16 @@ export function appointmentsRoutes({ db, now }: Deps) {
       const result = checkSlotAvailability({ ...ctx, appointments, startAt, now: now() });
       if (!result.available) {
         return result.reason === REASONS.occupied
-          ? c.json({ error: "SLOT_TAKEN", reason: result.reason }, 409)
+          ? c.json({ error: "CONFLICT", reason: result.reason }, 409)
           : c.json({ error: "SLOT_NOT_ALLOWED", reason: result.reason }, 422);
       }
 
-      const row = await insertAppointment(db, { professionalId, patientName, startsAt: startAt, endsAt: endAt });
+      // A checagem acima dá o motivo detalhado; a EXCLUDE constraint garante a corrida entre check e insert.
+      const row = await insertAppointment(db, { professionalId, patientName, startsAt: startAt, endsAt: endAt }).catch((err) => {
+        if (isOverlapViolation(err)) return null;
+        throw err;
+      });
+      if (!row) return c.json({ error: "CONFLICT", reason: REASONS.occupied }, 409);
       return c.json({
         id: row.id, professionalId, patientName, status: row.status,
         startsAt: formatInZone(row.startsAt, zone), endsAt: formatInZone(row.endsAt, zone),

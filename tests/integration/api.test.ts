@@ -71,6 +71,7 @@ describe("GET /professionals/:id/availability", () => {
       [`from=2027-01-01&to=2027-03-01`, "intervalo máximo de 31 dias"],
       [`from=11/01/2027&to=2027-01-11`, "YYYY-MM-DD"],
       [`to=2027-01-11`, "from"],
+      [`from=2027-02-31&to=2027-03-01`, "data inexistente no calendário"],
     ];
     for (const [qs, reason] of cases) {
       const res = await get(`/professionals/${ANA}/availability?${qs}`);
@@ -95,7 +96,7 @@ describe("POST /appointments e DELETE /appointments/:id", () => {
     // Sobreposição parcial (11:15 local) enviada com offset UTC.
     const dup = await post({ professionalId: ANA, patientName: "Paciente Fictício Dois", startsAt: "2027-01-11T14:15:00Z" });
     expect(dup.status).toBe(409);
-    expect(await dup.json()).toEqual({ error: "SLOT_TAKEN", reason: "horário já ocupado" });
+    expect(await dup.json()).toEqual({ error: "CONFLICT", reason: "horário já ocupado" });
 
     const canceled = await del(appt.id);
     expect(canceled.status).toBe(200);

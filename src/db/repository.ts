@@ -45,6 +45,12 @@ export async function loadScheduledAppointments(db: Db, professionalId: string, 
   ));
 }
 
+/** `23P01` (exclusion_violation): outra consulta SCHEDULED sobreposta foi gravada no meio do caminho. */
+export function isOverlapViolation(err: unknown): boolean {
+  const e = err as { code?: string; cause?: { code?: string } } | null;
+  return e?.code === "23P01" || e?.cause?.code === "23P01"; // drizzle embrulha o erro do driver em `cause`
+}
+
 export async function insertAppointment(db: Db, data: { professionalId: string; patientName: string; startsAt: Date; endsAt: Date }) {
   const [row] = await db.insert(appointments).values(data).returning();
   return row!;

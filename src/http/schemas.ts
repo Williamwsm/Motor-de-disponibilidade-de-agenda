@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { isValidLocalDate } from "../domain/timezone";
 
-const localDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "use o formato YYYY-MM-DD").refine((d) => !Number.isNaN(Date.parse(d)), "data inválida");
+const localDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "use o formato YYYY-MM-DD").refine(isValidLocalDate, "data inexistente no calendário");
 
 export const MAX_RANGE_DAYS = 31;
 
