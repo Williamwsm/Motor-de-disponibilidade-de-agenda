@@ -1,4 +1,4 @@
-import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import type { Db } from "./repository";
 import { appointments, blocks, clinics, professionals, workingHours } from "./schema";
 
 // Dados 100% fictícios. IDs fixos + ON CONFLICT DO NOTHING tornam o seed idempotente.
@@ -6,9 +6,7 @@ const CLINIC = "00000000-0000-4000-8000-000000000001";
 const ANA = "00000000-0000-4000-8000-0000000000a1";
 const BRUNO = "00000000-0000-4000-8000-0000000000b1";
 
-type AnyDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
-
-export async function seed(db: AnyDb): Promise<void> {
+export async function seed(db: Db): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.insert(clinics).values({
       id: CLINIC, name: "Clínica Exemplo Saúde", timezone: "America/Sao_Paulo", minAdvanceMinutes: 120, horizonDays: 60,

@@ -7,4 +7,3 @@ if (!url) throw new Error("DATABASE_URL não definida (copie .env.example para .
 
 export const client = postgres(url);
 export const db = drizzle(client, { schema });
-export type Db = typeof db;

@@ -1,0 +1,51 @@
+import { Hono } from "hono";
+import { checkSlotAvailability, REASONS } from "../../domain/availability-engine";
+import { formatInZone, localToUtc } from "../../domain/timezone";
+import { cancelAppointment, insertAppointment, loadContext, loadScheduledAppointments } from "../../db/repository";
+import { createAppointmentBody, describeIssues, uuidParam } from "../schemas";
+import type { Deps } from "../app";
+
+const MINUTE = 60_000;
+const DAY_MS = 86_400_000;
+const HAS_OFFSET = /(Z|[+-]\d{2}:?\d{2})$/i;
+
+export function appointmentsRoutes({ db, now }: Deps) {
+  return new Hono()
+    .post("/", async (c) => {
+      const body = createAppointmentBody.safeParse(await c.req.json().catch(() => undefined));
+      if (!body.success) return c.json({ error: "VALIDATION_ERROR", reason: describeIssues(body.error) }, 400);
+      const { professionalId, patientName, startsAt: rawStart } = body.data;
+
+      const ctx = await loadContext(db, professionalId);
+      if (!ctx) return c.json({ error: "NOT_FOUND", reason: "profissional não encontrado" }, 404);
+      const zone = ctx.clinic.timezone;
+
+      // Sem offset = hora local da clínica.
+      const [datePart, timePart] = rawStart.split("T") as [string, string];
+      const startAt = HAS_OFFSET.test(rawStart) ? new Date(rawStart) : localToUtc(datePart, timePart, zone);
+      const endAt = new Date(startAt.getTime() + ctx.professional.defaultDurationMinutes * MINUTE);
+
+      const appointments = await loadScheduledAppointments(
+        db, professionalId, new Date(startAt.getTime() - DAY_MS), new Date(endAt.getTime() + DAY_MS),
+      );
+      const result = checkSlotAvailability({ ...ctx, appointments, startAt, now: now() });
+      if (!result.available) {
+        return result.reason === REASONS.occupied
+          ? c.json({ error: "SLOT_TAKEN", reason: result.reason }, 409)
+          : c.json({ error: "SLOT_NOT_ALLOWED", reason: result.reason }, 422);
+      }
+
+      const row = await insertAppointment(db, { professionalId, patientName, startsAt: startAt, endsAt: endAt });
+      return c.json({
+        id: row.id, professionalId, patientName, status: row.status,
+        startsAt: formatInZone(row.startsAt, zone), endsAt: formatInZone(row.endsAt, zone),
+      }, 201);
+    })
+    .delete("/:id", async (c) => {
+      const id = uuidParam.safeParse(c.req.param("id"));
+      if (!id.success) return c.json({ error: "VALIDATION_ERROR", reason: describeIssues(id.error) }, 400);
+      const row = await cancelAppointment(db, id.data);
+      if (!row) return c.json({ error: "NOT_FOUND", reason: "consulta não encontrada" }, 404);
+      return c.json({ id: row.id, status: row.status });
+    });
+}

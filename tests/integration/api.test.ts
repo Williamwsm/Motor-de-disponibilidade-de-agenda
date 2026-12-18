@@ -1,0 +1,141 @@
+import { beforeAll, describe, expect, test } from "bun:test";
+import { createApp } from "../../src/http/app";
+import { ANA, BRUNO, createTestDb } from "./test-db";
+
+// Segunda, 2027-01-04 09:00 em São Paulo. Seed: Ana seg–sex 08–12/14–18 (30 min);
+// 11/01 consultas 09:00 e 10:00; 12/01 08:00 CANCELED; 13/01 Reunião 14–16; Carnaval 08–10/02.
+const NOW = new Date("2027-01-04T12:00:00Z");
+let app: ReturnType<typeof createApp>;
+
+beforeAll(async () => {
+  app = createApp({ db: await createTestDb(), now: () => NOW });
+});
+
+const get = (path: string) => app.request(path);
+const post = (body: unknown) =>
+  app.request("/appointments", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+const del = (id: string) => app.request(`/appointments/${id}`, { method: "DELETE" });
+const times = (slots: string[]) => slots.map((s) => s.slice(11, 16));
+
+type DaysBody = { timezone: string; days: { date: string; slots: string[]; reason?: string }[] };
+const availability = async (id: string, from: string, to = from) =>
+  (await (await get(`/professionals/${id}/availability?from=${from}&to=${to}`)).json()) as DaysBody;
+
+describe("GET /health", () => {
+  test("200 ok", async () => {
+    const res = await get("/health");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: "ok" });
+  });
+});
+
+describe("GET /professionals/:id/availability", () => {
+  test("slots por dia no fuso da clínica, sem ocupadas, com canceladas livres e sem bloqueio parcial", async () => {
+    const res = await get(`/professionals/${ANA}/availability?from=2027-01-11&to=2027-01-13`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as DaysBody;
+    expect(body.timezone).toBe("America/Sao_Paulo");
+    const [mon, tue, wed] = body.days;
+    expect(mon!.slots[0]).toBe("2027-01-11T08:00:00-03:00");
+    expect(times(mon!.slots)).not.toContain("09:00");
+    expect(times(mon!.slots)).not.toContain("10:00");
+    expect(times(tue!.slots)).toContain("08:00"); // consulta cancelada libera
+    expect(times(wed!.slots)).toEqual([
+      "08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "16:00", "16:30", "17:00", "17:30",
+    ]);
+  });
+
+  test("dia sem expediente e Carnaval trazem o motivo do dia", async () => {
+    const { days } = await availability(ANA, "2027-02-07", "2027-02-08");
+    expect(days).toEqual([
+      { date: "2027-02-07", slots: [], reason: "fora do horário de atendimento" },
+      { date: "2027-02-08", slots: [], reason: "data indisponível: Carnaval" },
+    ]);
+  });
+
+  test("bloqueio do profissional (Congresso) só afeta ele", async () => {
+    const { days } = await availability(BRUNO, "2027-01-26");
+    expect(days[0]).toEqual({ date: "2027-01-26", slots: [], reason: "data indisponível: Congresso" });
+    expect((await availability(ANA, "2027-01-26")).days[0]!.slots.length).toBeGreaterThan(0);
+  });
+
+  test("404 para profissional inexistente", async () => {
+    const res = await get("/professionals/00000000-0000-4000-8000-00000000ffff/availability?from=2027-01-11&to=2027-01-11");
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "NOT_FOUND", reason: "profissional não encontrado" });
+  });
+
+  test("400 com motivo para query inválida", async () => {
+    const cases: [string, string][] = [
+      [`from=2027-01-13&to=2027-01-11`, "'from' deve ser menor ou igual a 'to'"],
+      [`from=2027-01-01&to=2027-03-01`, "intervalo máximo de 31 dias"],
+      [`from=11/01/2027&to=2027-01-11`, "YYYY-MM-DD"],
+      [`to=2027-01-11`, "from"],
+    ];
+    for (const [qs, reason] of cases) {
+      const res = await get(`/professionals/${ANA}/availability?${qs}`);
+      expect(res.status).toBe(400);
+      const body = (await res.json()) as { error: string; reason: string };
+      expect(body.error).toBe("VALIDATION_ERROR");
+      expect(body.reason).toContain(reason);
+    }
+    const badId = await get(`/professionals/abc/availability?from=2027-01-11&to=2027-01-11`);
+    expect(badId.status).toBe(400);
+  });
+});
+
+describe("POST /appointments e DELETE /appointments/:id", () => {
+  test("cria (hora local), recusa duplicada (409), cancela e o horário volta a ficar livre", async () => {
+    const created = await post({ professionalId: ANA, patientName: "Paciente Fictício Teste", startsAt: "2027-01-11T11:00" });
+    expect(created.status).toBe(201);
+    const appt = (await created.json()) as { id: string; startsAt: string; endsAt: string; status: string };
+    expect(appt).toMatchObject({ startsAt: "2027-01-11T11:00:00-03:00", endsAt: "2027-01-11T11:30:00-03:00", status: "SCHEDULED" });
+    expect(times((await availability(ANA, "2027-01-11")).days[0]!.slots)).not.toContain("11:00");
+
+    // Sobreposição parcial (11:15 local) enviada com offset UTC.
+    const dup = await post({ professionalId: ANA, patientName: "Paciente Fictício Dois", startsAt: "2027-01-11T14:15:00Z" });
+    expect(dup.status).toBe(409);
+    expect(await dup.json()).toEqual({ error: "SLOT_TAKEN", reason: "horário já ocupado" });
+
+    const canceled = await del(appt.id);
+    expect(canceled.status).toBe(200);
+    expect(await canceled.json()).toEqual({ id: appt.id, status: "CANCELED" });
+    expect(times((await availability(ANA, "2027-01-11")).days[0]!.slots)).toContain("11:00");
+  });
+
+  test("422 com motivo para cada regra do motor", async () => {
+    const cases: [string, string][] = [
+      ["2027-01-13T14:30", "horário indisponível: Reunião"],
+      ["2027-02-09T09:00", "data indisponível: Carnaval"],
+      ["2027-01-04T10:00", "antecedência mínima não atingida"],
+      ["2027-03-08T09:00", "fora do horizonte de agendamento"],
+      ["2027-01-11T11:45", "fora do horário de atendimento"],
+      ["2027-01-10T09:00", "fora do horário de atendimento"],
+    ];
+    for (const [startsAt, reason] of cases) {
+      const res = await post({ professionalId: ANA, patientName: "Paciente Fictício", startsAt });
+      expect(res.status).toBe(422);
+      expect(await res.json()).toEqual({ error: "SLOT_NOT_ALLOWED", reason });
+    }
+  });
+
+  test("400 com motivo para payload inválido e 404 para profissional inexistente", async () => {
+    const bad = await post({ professionalId: ANA, patientName: "", startsAt: "amanhã" });
+    expect(bad.status).toBe(400);
+    const body = (await bad.json()) as { error: string; reason: string };
+    expect(body.error).toBe("VALIDATION_ERROR");
+    expect(body.reason).toContain("patientName");
+    expect(body.reason).toContain("startsAt");
+
+    const notJson = await app.request("/appointments", { method: "POST", body: "x" });
+    expect(notJson.status).toBe(400);
+
+    const missing = await post({ professionalId: "00000000-0000-4000-8000-00000000ffff", patientName: "Paciente Fictício", startsAt: "2027-01-11T11:00" });
+    expect(missing.status).toBe(404);
+  });
+
+  test("DELETE: 404 para inexistente e 400 para id inválido", async () => {
+    expect((await del("00000000-0000-4000-8000-00000000ffff")).status).toBe(404);
+    expect((await del("nao-e-uuid")).status).toBe(400);
+  });
+});
