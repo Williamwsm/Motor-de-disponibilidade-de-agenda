@@ -7,8 +7,9 @@
     "dev": "bun --watch src/index.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "db:migrate": "echo \"db:migrate: configurado na Task 004\"",
-    "db:seed": "echo \"db:seed: configurado na Task 004\""
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "bun src/db/seed.ts",
+    "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
