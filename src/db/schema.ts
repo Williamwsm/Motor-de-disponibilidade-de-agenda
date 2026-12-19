@@ -64,6 +64,11 @@ export const blocks = pgTable("blocks", {
   check("blocks_time_pair", sql`(${t.startTime} is null) = (${t.endTime} is null) and (${t.startTime} is null or ${t.startTime} < ${t.endTime})`),
 ]);
 
+/**
+ * Marcação dupla é barrada pelo banco, não por este arquivo: o Drizzle não expressa EXCLUDE, então a constraint
+ * `no_overlapping_scheduled_appointments` vive em `drizzle/0001_no_overlapping_appointments.sql`:
+ *   EXCLUDE USING gist (professional_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&) WHERE (status = 'SCHEDULED')
+ */
 export const appointments = pgTable("appointments", {
   id: uuid("id").primaryKey().defaultRandom(),
   professionalId: uuid("professional_id").notNull().references(() => professionals.id),
