@@ -29,4 +29,15 @@ describe("seed", () => {
     const carnaval = (await db.select().from(blocks)).find((b) => b.reason === "Carnaval")!;
     expect([carnaval.fromDate, carnaval.toDate]).toEqual(["2027-07-26", "2027-07-28"]); // seg–qua, mesmo deslocamento
   });
+
+  test("Natal e Ano Novo ficam nas datas reais, com ou sem baseDate", async () => {
+    const holidays = async (options?: { baseDate: Date }) => {
+      const db = await freshDb();
+      await seed(db, options);
+      const rows = await db.select().from(blocks);
+      return rows.filter((b) => ["Natal", "Ano Novo"].includes(b.reason)).map((b) => `${b.fromDate} ${b.reason}`).sort();
+    };
+    expect(await holidays()).toEqual(["2026-01-01 Ano Novo", "2026-12-25 Natal", "2027-01-01 Ano Novo"]);
+    expect(await holidays({ baseDate: new Date("2028-12-20T15:00:00Z") })).toEqual(["2028-01-01 Ano Novo", "2028-12-25 Natal", "2029-01-01 Ano Novo"]);
+  });
 });

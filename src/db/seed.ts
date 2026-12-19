@@ -18,10 +18,12 @@ const REFERENCE_MONDAY = Date.parse("2027-01-04T00:00:00Z");
  * Sem `baseDate`: datas fixas (jan–fev/2027), determinístico para os testes.
  * Com `baseDate`: todas as datas andam um número inteiro de semanas para a primeira semana após `baseDate`,
  * preservando dia da semana e hora local (São Paulo não tem horário de verão).
+ * Natal e Ano Novo não andam: ficam nas datas reais do ano de `baseDate`.
  */
 export async function seed(db: Db, { baseDate }: { baseDate?: Date } = {}): Promise<void> {
   const shiftDays = baseDate ? Math.ceil((baseDate.getTime() - REFERENCE_MONDAY) / (7 * DAY_MS)) * 7 : 0;
   const day = (d: string) => new Date(Date.parse(d) + shiftDays * DAY_MS).toISOString().slice(0, 10);
+  const holidayYear = baseDate?.getUTCFullYear() ?? 2026;
   const at = (iso: string) => new Date(Date.parse(iso) + shiftDays * DAY_MS);
 
   await db.transaction(async (tx) => {
@@ -64,6 +66,11 @@ export async function seed(db: Db, { baseDate }: { baseDate?: Date } = {}): Prom
 
     await tx.insert(blocks).values([
       { id: "00000000-0000-4000-8000-0000000000c1", clinicId: CLINIC, fromDate: day("2027-02-08"), toDate: day("2027-02-10"), reason: "Carnaval" },
+      { id: "00000000-0000-4000-8000-0000000000c4", clinicId: CLINIC, fromDate: `${holidayYear}-12-25`, toDate: `${holidayYear}-12-25`, reason: "Natal" },
+      // Os dois 1º de janeiro: o seed pode rodar no próprio feriado ou no fim do ano.
+      ...[holidayYear, holidayYear + 1].map((year, i) => ({
+        id: `00000000-0000-4000-8000-0000000000c${5 + i}`, clinicId: CLINIC, fromDate: `${year}-01-01`, toDate: `${year}-01-01`, reason: "Ano Novo",
+      })),
       { id: "00000000-0000-4000-8000-0000000000c2", professionalId: ANA, fromDate: day("2027-01-13"), toDate: day("2027-01-13"), startTime: "14:00", endTime: "16:00", reason: "Reunião" },
       { id: "00000000-0000-4000-8000-0000000000c3", professionalId: BRUNO, fromDate: day("2027-01-25"), toDate: day("2027-01-29"), reason: "Congresso" },
     ]).onConflictDoNothing();

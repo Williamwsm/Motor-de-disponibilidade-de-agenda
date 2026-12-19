@@ -160,6 +160,24 @@ describe("getAvailableSlots", () => {
   });
 });
 
+describe("horários ocupados", () => {
+  test("lista só os da grade tomados por consulta SCHEDULED, inclusive com sobreposição parcial", () => {
+    const day = slotsOf("2027-03-10", [
+      appt("a", "2027-03-10T09:15:00-03:00", "2027-03-10T09:45:00-03:00"),
+      appt("b", "2027-03-10T11:00:00-03:00", "2027-03-10T11:30:00-03:00", "CANCELED"),
+    ]);
+    expect(day.occupied).toEqual(["2027-03-10T09:00:00-03:00", "2027-03-10T09:30:00-03:00"]);
+    expect(day.slots).not.toContain("2027-03-10T09:00:00-03:00");
+    expect(day.slots).toContain("2027-03-10T11:00:00-03:00");
+  });
+
+  test("ausente sem consultas e em horário que já passou da antecedência", () => {
+    expect(slotsOf("2027-03-10").occupied).toBeUndefined();
+    const past = appt("a", "2027-03-01T08:00:00-03:00", "2027-03-01T08:30:00-03:00");
+    expect(slotsOf("2027-03-01", [past]).occupied).toBeUndefined();
+  });
+});
+
 describe("durações diferentes (serviços)", () => {
   const RETORNO = 15;
   const PROCEDIMENTO = 60;

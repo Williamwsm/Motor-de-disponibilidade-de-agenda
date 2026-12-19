@@ -91,7 +91,7 @@ export function checkSlotAvailability(input: CheckSlotInput): SlotCheckResult {
   return { available: true };
 }
 
-/** Slots livres por dia local (fuso da clínica), em passos de `duração` a partir do início de cada intervalo. */
+/** Slots livres (e os ocupados por consulta) por dia local (fuso da clínica), em passos de `duração` a partir do início de cada intervalo. */
 export function getAvailableSlots(input: GetSlotsInput): DayAvailability[] {
   const { clinic, professional, fromDate, toDate } = input;
   const zone = clinic.timezone;
@@ -102,15 +102,16 @@ export function getAvailableSlots(input: GetSlotsInput): DayAvailability[] {
     if (reason) return { date, slots: [], reason };
 
     const slots: string[] = [];
+    const occupied: string[] = [];
     for (const interval of professional.workingHours[weekdayOf(date)] ?? []) {
       const intervalEnd = localToUtc(date, interval.end, zone).getTime();
       for (let t = localToUtc(date, interval.start, zone).getTime(); t + duration * MINUTE <= intervalEnd; t += duration * MINUTE) {
         const startAt = new Date(t);
-        if (checkSlotAvailability({ ...input, startAt, durationMinutes: duration }).available) {
-          slots.push(formatInZone(startAt, zone));
-        }
+        const check = checkSlotAvailability({ ...input, startAt, durationMinutes: duration });
+        if (check.available) slots.push(formatInZone(startAt, zone));
+        else if (check.reason === REASONS.occupied) occupied.push(formatInZone(startAt, zone));
       }
     }
-    return { date, slots };
+    return { date, slots, ...(occupied.length ? { occupied } : {}) };
   });
 }

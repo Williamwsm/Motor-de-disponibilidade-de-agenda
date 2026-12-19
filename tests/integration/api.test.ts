@@ -22,7 +22,7 @@ const post = (body: unknown) =>
 const del = (id: string) => app.request(`/appointments/${id}`, { method: "DELETE" });
 const times = (slots: string[]) => slots.map((s) => s.slice(11, 16));
 
-type DaysBody = { timezone: string; days: { date: string; slots: string[]; reason?: string }[] };
+type DaysBody = { timezone: string; days: { date: string; slots: string[]; occupied?: string[]; reason?: string }[] };
 const availability = async (id: string, from: string, to = from) =>
   (await (await get(`/professionals/${id}/availability?from=${from}&to=${to}`)).json()) as DaysBody;
 
@@ -71,7 +71,10 @@ describe("GET /professionals/:id/availability", () => {
     expect(mon!.slots[0]).toBe("2027-01-11T08:00:00-03:00");
     expect(times(mon!.slots)).not.toContain("09:00");
     expect(times(mon!.slots)).not.toContain("10:00");
+    expect(times(mon!.occupied!)).toEqual(["09:00", "10:00"]);
     expect(times(tue!.slots)).toContain("08:00"); // consulta cancelada libera
+    expect(tue!.occupied).toBeUndefined();
+    expect(wed!.occupied).toBeUndefined(); // bloqueio (Reunião) não é "ocupado"
     expect(times(wed!.slots)).toEqual([
       "08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "16:00", "16:30", "17:00", "17:30",
     ]);
@@ -83,6 +86,16 @@ describe("GET /professionals/:id/availability", () => {
       { date: "2027-02-07", slots: [], reason: "fora do horário de atendimento" },
       { date: "2027-02-08", slots: [], reason: "data indisponível: Carnaval" },
     ]);
+  });
+
+  test("Natal e Ano Novo fecham a clínica para todos os profissionais", async () => {
+    const beforeHolidays = createApp({ db, now: () => new Date("2026-12-19T12:00:00Z") });
+    for (const id of [ANA, BRUNO]) {
+      const res = await beforeHolidays.request(`/professionals/${id}/availability?from=2026-12-25&to=2027-01-01`);
+      const { days } = (await res.json()) as DaysBody;
+      expect(days[0]).toEqual({ date: "2026-12-25", slots: [], reason: "data indisponível: Natal" });
+      expect(days.at(-1)).toEqual({ date: "2027-01-01", slots: [], reason: "data indisponível: Ano Novo" });
+    }
   });
 
   test("bloqueio do profissional (Congresso) só afeta ele", async () => {

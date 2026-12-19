@@ -56,6 +56,8 @@ export interface DayAvailability {
   date: LocalDate;
   /** Inícios dos slots livres em ISO 8601 com offset do fuso da clínica. */
   slots: string[];
+  /** Horários da mesma grade já tomados por consulta marcada. Ausente quando não há nenhum. */
+  occupied?: string[];
   /** Presente quando o dia inteiro está indisponível (bloqueio ou sem expediente). */
   reason?: string;
 }
