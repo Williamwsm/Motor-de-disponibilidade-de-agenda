@@ -8,6 +8,26 @@ export type Db = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
 const hhmm = (t: string) => t.slice(0, 5); // coluna `time` vem como "HH:mm:ss"
 
+/** Catálogo para a interface: profissionais com a clínica e os serviços que cada um atende. */
+export async function listProfessionals(db: Db) {
+  const [rows, offered] = await Promise.all([
+    db.select({
+      id: professionals.id, name: professionals.name, specialty: professionals.specialty,
+      defaultDurationMinutes: professionals.defaultDurationMinutes,
+      clinic: {
+        id: clinics.id, name: clinics.name, timezone: clinics.timezone,
+        minAdvanceMinutes: clinics.minAdvanceMinutes, horizonDays: clinics.horizonDays,
+      },
+    }).from(professionals).innerJoin(clinics, eq(clinics.id, professionals.clinicId)).orderBy(professionals.name, professionals.id),
+    db.select({ professionalId: professionalServices.professionalId, id: services.id, name: services.name, durationMinutes: services.durationMinutes })
+      .from(professionalServices).innerJoin(services, eq(services.id, professionalServices.serviceId)).orderBy(services.name, services.id),
+  ]);
+  return rows.map((p) => ({
+    ...p,
+    services: offered.filter((s) => s.professionalId === p.id).map(({ professionalId: _, ...service }) => service),
+  }));
+}
+
 /** Clínica + profissional já no formato do domínio, ou `null` se o profissional não existe. */
 export async function loadContext(db: Db, professionalId: string): Promise<{ clinic: Clinic; professional: Professional } | null> {
   const [row] = await db

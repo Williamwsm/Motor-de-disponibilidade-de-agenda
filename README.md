@@ -28,8 +28,10 @@ cp .env.example .env
 docker compose up -d    # PostgreSQL 16 na porta 5433 do host; aguarde "healthy" em `docker compose ps`
 bun run db:migrate      # cria tabelas, btree_gist e a constraint anti-marcação-dupla
 bun run db:seed -- --relative   # dados fictícios com datas a partir de hoje (recomendado para os curl)
-bun run start           # API em http://localhost:3000 (ou `bun run dev`, com watch)
+bun run start           # interface e API em http://localhost:3000 (ou `bun run dev`, com watch)
 ```
+
+Abra **http://localhost:3000** para usar a interface web: escolher profissional, serviço e período, marcar com um clique, cancelar, testar a concorrência (duas marcações simultâneas) e ver o JSON de cada chamada. É um HTML único (`src/http/ui.html`), sem build, que só consome a API; nenhuma regra de agenda é repetida nele. Os seletores vêm de `GET /professionals`, que lista os profissionais com a clínica e os serviços de cada um.
 
 Testes e tipos (**não precisam de Docker**: os testes de integração usam PostgreSQL em memória via [PGlite](https://pglite.dev), com as mesmas migrations):
 
@@ -70,7 +72,7 @@ Serviços por profissional: a Dra. Ana atende Consulta, Retorno e Procedimento; 
 ```text
 src/domain/   motor puro: types.ts, timezone.ts, availability-engine.ts
 src/db/       schema Drizzle, conexão, repository (linhas -> tipos do domínio), seed
-src/http/     app Hono (createApp({ db, now })), schemas Zod, rotas
+src/http/     app Hono (createApp({ db, now })), schemas Zod, rotas, ui.html (interface web em GET /)
 drizzle/      migrations SQL (0001 = btree_gist + EXCLUDE constraint, 0002 = services, 0003 = vínculo profissional × serviço e service_id na consulta)
 tests/        domain/ (motor, sem banco) e integration/ (API e concorrência)
 ```
@@ -106,6 +108,7 @@ O banco recusa atomicamente qualquer sobreposição, de qualquer origem. O `[)` 
 **Feito:**
 - motor puro com as 5 regras e motivos claros;
 - as 3 rotas (disponibilidade, marcação, cancelamento) com validação Zod e erros no formato `{ error, reason }`;
+- interface web em `GET /`, com o catálogo `GET /professionals`;
 - PostgreSQL + Drizzle com migrations e constraints de integridade;
 - seed fictício e idempotente;
 - **bônus:** serviços com durações diferentes (`serviceId` opcional; sem ele vale a duração padrão do profissional), com vínculo de quais serviços cada profissional atende e o serviço gravado na consulta (`service_id`);

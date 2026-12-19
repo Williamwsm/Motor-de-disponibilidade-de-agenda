@@ -9,10 +9,13 @@ export interface Deps {
   now: () => Date;
 }
 
+const ui = Bun.file(new URL("./ui.html", import.meta.url));
+
 // Sem bind de porta: testado via app.request().
 export function createApp({ db, now = () => new Date() }: { db: Db; now?: () => Date }) {
   const deps: Deps = { db, now };
   return new Hono()
+    .get("/", () => new Response(ui))
     .get("/health", (c) => c.json({ status: "ok" }))
     .route("/professionals", professionalsRoutes(deps))
     .route("/appointments", appointmentsRoutes(deps))

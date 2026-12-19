@@ -34,6 +34,31 @@ describe("GET /health", () => {
   });
 });
 
+describe("interface web", () => {
+  test("GET / serve a página HTML", async () => {
+    const res = await get("/");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/html");
+    expect(await res.text()).toContain("<!doctype html>");
+  });
+
+  test("GET /professionals lista profissionais com clínica e só os serviços que atendem", async () => {
+    const res = await get("/professionals");
+    expect(res.status).toBe(200);
+    const clinic = {
+      id: "00000000-0000-4000-8000-000000000001", name: "Clínica Exemplo Saúde",
+      timezone: "America/Sao_Paulo", minAdvanceMinutes: 120, horizonDays: 60,
+    };
+    const consulta = { id: "00000000-0000-4000-8000-0000000000e1", name: "Consulta", durationMinutes: 30 };
+    const retorno = { id: "00000000-0000-4000-8000-0000000000e2", name: "Retorno", durationMinutes: 15 };
+    const procedimento = { id: "00000000-0000-4000-8000-0000000000e3", name: "Procedimento", durationMinutes: 60 };
+    expect(await res.json()).toEqual([
+      { id: BRUNO, name: "Dr. Bruno Exemplo", specialty: "Pediatria", defaultDurationMinutes: 45, clinic, services: [consulta, retorno] },
+      { id: ANA, name: "Dra. Ana Fictícia", specialty: "Clínica Geral", defaultDurationMinutes: 30, clinic, services: [consulta, procedimento, retorno] },
+    ]);
+  });
+});
+
 describe("GET /professionals/:id/availability", () => {
   test("slots por dia no fuso da clínica, sem ocupadas, com canceladas livres e sem bloqueio parcial", async () => {
     const res = await get(`/professionals/${ANA}/availability?from=2027-01-11&to=2027-01-13`);

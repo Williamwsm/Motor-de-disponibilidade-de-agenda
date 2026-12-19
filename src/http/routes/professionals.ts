@@ -1,14 +1,14 @@
 import { Hono } from "hono";
 import { getAvailableSlots } from "../../domain/availability-engine";
 import { localToUtc } from "../../domain/timezone";
-import { loadContext, loadScheduledAppointments, resolveDuration, SERVICE_REASONS } from "../../db/repository";
+import { listProfessionals, loadContext, loadScheduledAppointments, resolveDuration, SERVICE_REASONS } from "../../db/repository";
 import { availabilityQuery, describeIssues, uuidParam } from "../schemas";
 import type { Deps } from "../app";
 
 const DAY_MS = 86_400_000;
 
 export function professionalsRoutes({ db, now }: Deps) {
-  return new Hono().get("/:id/availability", async (c) => {
+  return new Hono().get("/", async (c) => c.json(await listProfessionals(db))).get("/:id/availability", async (c) => {
     const id = uuidParam.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ error: "VALIDATION_ERROR", reason: describeIssues(id.error) }, 400);
     const query = availabilityQuery.safeParse(c.req.query());

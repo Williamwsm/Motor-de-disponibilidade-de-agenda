@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agenda da clínica</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light;--bg:#f3f6f7;--card:#fff;--ink:#16242c;--mute:#52656f;--line:#d3dde1;--teal:#0b5d63;--teal-dark:#08464b;--tint:#e3f1f1;--ok:#17663a;--warn:#8a4b00;--err:#a3241c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;padding-bottom:120px}
+h1,h2,h3,p{margin:0}
+h1{font-size:26px;line-height:1.15;font-weight:600}
+h2{font-size:18px;font-weight:600}
+header{background:var(--teal);color:#fff;padding:22px max(4vw,16px)}
+header p{color:#d5e8e8;margin-top:4px}
+main{display:grid;grid-template-columns:360px minmax(0,1fr);gap:24px;align-items:start;max-width:1320px;margin:0 auto;padding:24px max(4vw,16px)}
+.side,.content{display:grid;gap:24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px}
+form{display:grid;gap:14px;margin-top:14px}
+label{display:grid;gap:5px;font-size:14px;font-weight:600}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+input,select,button{font:inherit;min-height:44px;border-radius:7px;border:1px solid #8fa2ab;background:#fff;color:inherit;padding:8px 11px;width:100%}
+input,select{font-weight:400}
+button{cursor:pointer;font-weight:600;border-color:var(--teal);color:var(--teal)}
+button:hover{background:var(--tint)}
+button:disabled{opacity:.55;cursor:progress}
+button.main{background:var(--teal);color:#fff}
+button.main:hover{background:var(--teal-dark)}
+:focus-visible{outline:3px solid #2f8fd0;outline-offset:2px}
+.hint{color:var(--mute);font-size:14px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:14px}
+dt{color:var(--mute)}dd{margin:0;text-align:right}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;align-items:baseline}
+#days{margin-top:8px;outline:0}
+.day{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;padding:16px 0;border-top:1px solid var(--line)}
+.day:first-child{border-top:0}
+.day h3{font-size:16px;font-weight:600}
+.day h3::first-letter{text-transform:uppercase}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}
+.slots button{padding:6px;font-variant-numeric:tabular-nums;border-color:#a9c8ca;background:#fff}
+.slots button:hover{background:var(--teal);color:#fff}
+.closed{align-self:center;color:var(--mute)}
+.closed.reason{background:repeating-linear-gradient(135deg,#e9eef0 0 8px,#f4f7f8 8px 16px);color:var(--ink);border-radius:7px;padding:10px 14px}
+ul{list-style:none;margin:10px 0 0;padding:0}
+#booked li{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#booked button{width:auto}
+#booked .off strong{text-decoration:line-through;color:var(--mute)}
+.tag{font-size:13px;font-weight:600;color:var(--ok)}
+.off .tag{color:var(--err)}
+summary{cursor:pointer;min-height:32px}
+#inspector>summary{font-size:18px;font-weight:600}
+#calls details{border-top:1px solid var(--line);padding:8px 0}
+#calls summary{font:14px/1.6 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+pre{margin:8px 0;background:#14242b;color:#e2eef0;padding:14px;border-radius:7px;overflow:auto;max-height:340px;font:13px/1.5 ui-monospace,Consolas,monospace}
+#toast{position:fixed;inset:auto 16px 16px;margin:auto;max-width:620px;background:#fff;border:2px solid var(--c);border-radius:10px;padding:14px 16px;box-shadow:0 8px 28px #16242c38;display:flex;gap:12px;align-items:start;justify-content:space-between}
+#toast:empty{display:none}
+#toast strong{color:var(--c);display:block}
+#toast p{overflow-wrap:anywhere}
+#toast button{width:auto;flex:none}
+.ok{--c:var(--ok)}.warn{--c:var(--warn)}.err{--c:var(--err)}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.day{grid-template-columns:minmax(0,1fr);gap:10px}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="clinic">Agenda da clínica</h1>
+  <p>Demonstração com dados fictícios. Não use nomes de pacientes reais.</p>
+</header>
+<main>
+  <div class="side">
+    <section class="card">
+      <h2>Agenda</h2>
+      <form id="filters">
+        <label>Profissional<select id="professional"></select></label>
+        <dl id="info"></dl>
+        <label>Serviço<select id="service"></select></label>
+        <div class="pair">
+          <label>De<input id="from" type="date"></label>
+          <label>Até<input id="to" type="date"></label>
+        </div>
+      </form>
+    </section>
+    <section class="card">
+      <h2>Marcar consulta</h2>
+      <form id="book" novalidate>
+        <label>Paciente (nome fictício)<input id="patient" value="Paciente Fictício" autocomplete="off"></label>
+        <label>Data e hora da clínica<input id="starts" type="datetime-local"></label>
+        <button class="main">Agendar</button>
+        <button type="button" id="race">Testar concorrência</button>
+        <p class="hint">O teste envia duas marcações ao mesmo tempo para esse horário. Só uma pode ser aceita.</p>
+      </form>
+    </section>
+  </div>
+  <div class="content">
+    <section class="card">
+      <div class="top"><h2>Horários livres</h2><p class="hint" id="total"></p></div>
+      <p class="hint">Clique em um horário para agendar na hora com o paciente informado.</p>
+      <div id="days" tabindex="-1">Carregando…</div>
+    </section>
+    <section class="card">
+      <h2>Consultas desta sessão</h2>
+      <ul id="booked"></ul>
+    </section>
+    <details class="card" id="inspector">
+      <summary>Inspetor da API</summary>
+      <p class="hint">Últimas chamadas, da mais recente para a mais antiga.</p>
+      <div id="calls"></div>
+    </details>
+  </div>
+</main>
+<div id="toast" role="status"></div>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+// Texto da API entra sempre como texto, nunca como HTML.
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+const TITLES = { 201: "Consulta marcada", 400: "Dados inválidos", 404: "Não encontrado", 409: "Horário ocupado", 422: "Horário não permitido" };
+
+let catalog = [];
+let session = JSON.parse(sessionStorage.getItem("booked") ?? "[]");
+let loadSeq = 0;
+
+const professional = () => catalog.find((p) => p.id === $("professional").value);
+const longDate = (date) => new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "2-digit", month: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+// A API já devolve o horário no fuso da clínica; basta recortar o texto.
+const when = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} às ${iso.slice(11, 16)}`;
+
+async function api(method, path, body) {
+  let status = 0, json;
+  try {
+    const res = await fetch(path, { method, ...(body && { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) });
+    status = res.status;
+    json = await res.json();
+  } catch {
+    json = { error: "SEM_RESPOSTA", reason: "não foi possível falar com a API" };
+  }
+  $("calls").prepend(el("details", {},
+    el("summary", {}, `${method} ${path} → ${status || "sem resposta"}`),
+    ...(body ? [el("span", { className: "hint" }, "Enviado"), el("pre", {}, JSON.stringify(body, null, 2))] : []),
+    el("span", { className: "hint" }, "Recebido"), el("pre", {}, JSON.stringify(json, null, 2))));
+  while ($("calls").children.length > 10) $("calls").lastChild.remove();
+  return { ok: status >= 200 && status < 300, status, json };
+}
+
+function notify(kind, title, ...lines) {
+  $("toast").className = kind;
+  $("toast").replaceChildren(
+    el("div", {}, el("strong", {}, title), ...lines.map((l) => el("p", {}, l))),
+    el("button", { type: "button", onclick: () => $("toast").replaceChildren() }, "Fechar"));
+}
+const refusal = ({ status, json }) => `${json.reason} (${status ? status + " " : ""}${json.error})`;
+const notifyRefusal = (res) => notify(res.status === 409 || res.status === 422 ? "warn" : "err", TITLES[res.status] ?? "Algo deu errado", refusal(res));
+
+function renderProfessional() {
+  const p = professional();
+  $("clinic").textContent = p.clinic.name;
+  $("info").replaceChildren(...[
+    ["Especialidade", p.specialty], ["Duração padrão", `${p.defaultDurationMinutes} min`], ["Fuso horário", p.clinic.timezone],
+    ["Antecedência mínima", `${p.clinic.minAdvanceMinutes} min`], ["Agenda aberta por", `${p.clinic.horizonDays} dias`],
+  ].flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
+  $("service").replaceChildren(
+    el("option", { value: "" }, `Duração padrão (${p.defaultDurationMinutes} min)`),
+    ...p.services.map((s) => el("option", { value: s.id }, `${s.name} (${s.durationMinutes} min)`)));
+}
+
+/** `suggest`: leva o formulário para o primeiro horário livre. */
+async function loadDays(suggest) {
+  const seq = ++loadSeq;
+  const query = new URLSearchParams({ from: $("from").value, to: $("to").value });
+  if ($("service").value) query.set("serviceId", $("service").value);
+  const res = await api("GET", `/professionals/${$("professional").value}/availability?${query}`);
+  if (seq !== loadSeq) return; // o filtro mudou enquanto esta resposta vinha
+  if (!res.ok) {
+    $("total").textContent = "";
+    $("days").replaceChildren(el("p", { className: "closed reason" }, res.json.reason));
+    return notifyRefusal(res);
+  }
+  const { days } = res.json;
+  const free = days.flatMap((d) => d.slots);
+  $("total").textContent = `${free.length} ${free.length === 1 ? "horário livre" : "horários livres"} de ${res.json.durationMinutes} min`;
+  if (suggest) $("starts").value = free[0]?.slice(0, 16) ?? "";
+  $("days").replaceChildren(...days.map(({ date, slots, reason }) => el("article", { className: "day" },
+    el("div", {}, el("h3", {}, longDate(date)), el("p", { className: "hint" }, `${date} · ${slots.length} ${slots.length === 1 ? "livre" : "livres"}`)),
+    slots.length
+      ? el("div", { className: "slots" }, ...slots.map((s) => el("button", {
+          type: "button", ariaLabel: `Agendar ${longDate(date)} às ${s.slice(11, 16)}`, onclick: () => bookOne(s),
+        }, s.slice(11, 16))))
+      : el("p", { className: reason ? "closed reason" : "closed" }, reason ?? "Sem horários livres"))));
+}
+
+function renderSession() {
+  sessionStorage.setItem("booked", JSON.stringify(session));
+  $("booked").replaceChildren(...(session.length ? session.map((a) => el("li", { className: a.status === "CANCELED" ? "off" : "" },
+    el("div", {}, el("strong", {}, when(a.startsAt)), el("p", {}, a.patientName),
+      el("p", { className: "hint" }, `${a.professionalName} · ${a.serviceName}`)),
+    el("div", { className: "top" }, el("span", { className: "tag" }, a.status === "CANCELED" ? "Cancelada (CANCELED)" : "Marcada (SCHEDULED)"),
+      ...(a.status === "SCHEDULED" ? [el("button", { type: "button", ariaLabel: `Cancelar consulta de ${when(a.startsAt)}`, onclick: () => cancel(a) }, "Cancelar")] : [])),
+  )) : [el("li", { className: "hint" }, "Nenhuma consulta marcada ainda.")]));
+}
+
+/** Trava os botões durante a ação, para um clique duplo não virar duas chamadas. */
+async function busy(action) {
+  const buttons = document.querySelectorAll("main button, #filters select, #filters input");
+  buttons.forEach((b) => (b.disabled = true));
+  try { await action(); } finally { buttons.forEach((b) => (b.disabled = false)); }
+}
+
+const send = async (startsAt) => {
+  const p = professional(), serviceId = $("service").value;
+  const res = await api("POST", "/appointments", { professionalId: p.id, patientName: $("patient").value, startsAt, ...(serviceId && { serviceId }) });
+  if (res.ok) {
+    session.unshift({ ...res.json, professionalName: p.name, serviceName: p.services.find((s) => s.id === serviceId)?.name ?? "Duração padrão" });
+    renderSession();
+  }
+  return res;
+};
+
+const bookOne = (startsAt) => busy(async () => {
+  const res = await send(startsAt);
+  if (res.ok) notify("ok", TITLES[201], `${res.json.patientName}, ${when(res.json.startsAt)}`);
+  else notifyRefusal(res);
+  await loadDays(res.ok);
+  $("days").focus({ preventScroll: true });
+});
+
+const race = () => busy(async () => {
+  const startsAt = $("starts").value;
+  const results = await Promise.all([send(startsAt), send(startsAt)]);
+  const accepted = results.filter((r) => r.ok).length;
+  notify(accepted === 1 ? "ok" : accepted ? "err" : "warn",
+    accepted === 1 ? "Só uma das duas marcações passou" : accepted ? "Falha: as duas marcações passaram" : "Nenhuma das duas passou",
+    ...results.map((r, i) => `Requisição ${i + 1}: ${r.ok ? `consulta marcada (${r.status})` : refusal(r)}`));
+  await loadDays(accepted > 0);
+});
+
+const cancel = (a) => busy(async () => {
+  const res = await api("DELETE", `/appointments/${a.id}`);
+  if (!res.ok) return notifyRefusal(res);
+  a.status = res.json.status;
+  renderSession();
+  notify("ok", "Consulta cancelada", `${when(a.startsAt)} está livre de novo`);
+  await loadDays(false);
+});
+
+$("filters").onsubmit = (e) => e.preventDefault();
+const filter = () => { $("toast").replaceChildren(); loadDays(true); };
+$("professional").onchange = () => { renderProfessional(); filter(); };
+$("service").onchange = $("from").onchange = $("to").onchange = filter;
+$("book").onsubmit = (e) => { e.preventDefault(); bookOne($("starts").value); };
+$("race").onclick = race;
+
+(async () => {
+  renderSession();
+  const res = await api("GET", "/professionals");
+  if (!res.ok || !res.json.length) {
+    $("days").textContent = res.ok ? "Nenhum profissional cadastrado. Rode: bun run db:seed -- --relative" : res.json.reason;
+    document.querySelectorAll("form button").forEach((b) => (b.disabled = true));
+    return;
+  }
+  catalog = res.json;
+  $("professional").replaceChildren(...catalog.map((p) => el("option", { value: p.id }, p.name)));
+  renderProfessional();
+  // "Hoje" no fuso da clínica (en-CA formata como YYYY-MM-DD), mais duas semanas.
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: professional().clinic.timezone }).format(new Date());
+  $("from").value = today;
+  $("to").value = new Date(Date.parse(today) + 13 * 86_400_000).toISOString().slice(0, 10);
+  await loadDays(true);
+})();
+}
+</script>
+</body>
+</html>
