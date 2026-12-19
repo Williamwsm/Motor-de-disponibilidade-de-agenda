@@ -8,14 +8,17 @@
 <style>
 :root{color-scheme:light;--bg:#f3f6f7;--card:#fff;--ink:#16242c;--mute:#52656f;--line:#d3dde1;--teal:#0b5d63;--teal-dark:#08464b;--tint:#e3f1f1;--ok:#17663a;--warn:#8a4b00;--err:#a3241c}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;padding-bottom:120px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;min-height:100dvh;display:flex;flex-direction:column}
+body:has(#toast:not(:empty)){padding-bottom:140px}
 h1,h2,h3,p{margin:0}
 h1{font-size:26px;line-height:1.15;font-weight:600}
 h2{font-size:18px;font-weight:600}
-header{background:var(--teal);color:#fff;padding:22px max(4vw,16px)}
+header{background:var(--teal);color:#fff;padding:22px clamp(16px,2vw,40px)}
 header p{color:#d5e8e8;margin-top:4px}
-main{display:grid;grid-template-columns:360px minmax(0,1fr);gap:24px;align-items:start;max-width:1320px;margin:0 auto;padding:24px max(4vw,16px)}
+main{flex:1;display:grid;grid-template-columns:clamp(300px,24vw,400px) minmax(0,1fr);gap:24px;padding:24px clamp(16px,2vw,40px)}
 .side,.content{display:grid;gap:24px}
+.side{align-content:start}
+.content{grid-template-rows:1fr auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px}
 form{display:grid;gap:14px;margin-top:14px}
 label{display:grid;gap:5px;font-size:14px;font-weight:600}
@@ -55,8 +58,10 @@ ul{list-style:none;margin:10px 0 0;padding:0}
 #toast button{width:44px;flex:none;margin:-8px 0;padding:0;border:0;background:none;color:var(--mute);font-size:22px;font-weight:400}
 #toast button:hover{color:var(--ink)}
 .ok{--c:var(--ok);--soft:#eaf6ef}.warn{--c:var(--warn);--soft:#fdf4e3}.err{--c:var(--err);--soft:#fdeeec}
+@media(min-width:1500px){.content{grid-template:1fr/minmax(0,1fr) clamp(340px,22vw,460px)}}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:560px){.day{grid-template-columns:minmax(0,1fr);gap:10px}}
+@media(min-width:601px) and (max-width:900px){.side{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){main,.side,.content{gap:16px}main{padding-block:16px}.card{padding:16px}.day{grid-template-columns:minmax(0,1fr);gap:10px}}
 </style>
 </head>
 <body>
