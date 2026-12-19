@@ -39,7 +39,9 @@ describe("interface web", () => {
     const res = await get("/");
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/html");
-    expect(await res.text()).toContain("<!doctype html>");
+    const html = await res.text();
+    expect(html).toContain("<!doctype html>");
+    for (const technical of ["<pre", "bun run", "CONFLICT", "VALIDATION_ERROR"]) expect(html).not.toContain(technical);
   });
 
   test("GET /professionals lista profissionais com clínica e só os serviços que atendem", async () => {

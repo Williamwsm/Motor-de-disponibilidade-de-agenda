@@ -48,17 +48,13 @@ ul{list-style:none;margin:10px 0 0;padding:0}
 #booked .off strong{text-decoration:line-through;color:var(--mute)}
 .tag{font-size:13px;font-weight:600;color:var(--ok)}
 .off .tag{color:var(--err)}
-summary{cursor:pointer;min-height:32px}
-#inspector>summary{font-size:18px;font-weight:600}
-#calls details{border-top:1px solid var(--line);padding:8px 0}
-#calls summary{font:14px/1.6 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
-pre{margin:8px 0;background:#14242b;color:#e2eef0;padding:14px;border-radius:7px;overflow:auto;max-height:340px;font:13px/1.5 ui-monospace,Consolas,monospace}
-#toast{position:fixed;inset:auto 16px 16px;margin:auto;max-width:620px;background:#fff;border:2px solid var(--c);border-radius:10px;padding:14px 16px;box-shadow:0 8px 28px #16242c38;display:flex;gap:12px;align-items:start;justify-content:space-between}
+#toast{position:fixed;inset:auto 16px 16px;margin:auto;max-width:520px;background:var(--soft);border-left:5px solid var(--c);border-radius:8px;padding:16px 12px 16px 18px;box-shadow:0 8px 28px #16242c38;display:flex;gap:16px;align-items:start;justify-content:space-between}
 #toast:empty{display:none}
-#toast strong{color:var(--c);display:block}
+#toast strong{color:var(--c);display:block;margin-bottom:2px}
 #toast p{overflow-wrap:anywhere}
-#toast button{width:auto;flex:none}
-.ok{--c:var(--ok)}.warn{--c:var(--warn)}.err{--c:var(--err)}
+#toast button{width:44px;flex:none;margin:-8px 0;padding:0;border:0;background:none;color:var(--mute);font-size:22px;font-weight:400}
+#toast button:hover{color:var(--ink)}
+.ok{--c:var(--ok);--soft:#eaf6ef}.warn{--c:var(--warn);--soft:#fdf4e3}.err{--c:var(--err);--soft:#fdeeec}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.day{grid-template-columns:minmax(0,1fr);gap:10px}}
 </style>
@@ -88,8 +84,8 @@ pre{margin:8px 0;background:#14242b;color:#e2eef0;padding:14px;border-radius:7px
         <label>Paciente (nome fictício)<input id="patient" value="Paciente Fictício" autocomplete="off"></label>
         <label>Data e hora da clínica<input id="starts" type="datetime-local"></label>
         <button class="main">Agendar</button>
-        <button type="button" id="race">Testar concorrência</button>
-        <p class="hint">O teste envia duas marcações ao mesmo tempo para esse horário. Só uma pode ser aceita.</p>
+        <button type="button" id="race">Simular disputa de horário</button>
+        <p class="hint">Simula duas pessoas marcando esse horário ao mesmo tempo. Só uma consegue.</p>
       </form>
     </section>
   </div>
@@ -103,11 +99,6 @@ pre{margin:8px 0;background:#14242b;color:#e2eef0;padding:14px;border-radius:7px
       <h2>Consultas desta sessão</h2>
       <ul id="booked"></ul>
     </section>
-    <details class="card" id="inspector">
-      <summary>Inspetor da API</summary>
-      <p class="hint">Últimas chamadas, da mais recente para a mais antiga.</p>
-      <div id="calls"></div>
-    </details>
   </div>
 </main>
 <div id="toast" role="status"></div>
@@ -120,7 +111,18 @@ const el = (tag, props = {}, ...children) => {
   node.append(...children);
   return node;
 };
-const TITLES = { 201: "Consulta marcada", 400: "Dados inválidos", 404: "Não encontrado", 409: "Horário ocupado", 422: "Horário não permitido" };
+const TITLES = { 201: "Consulta confirmada", 400: "Confira os dados", 404: "Não encontrado", 409: "Horário ocupado", 422: "Horário indisponível" };
+const NO_ANSWER = "Não foi possível conectar ao sistema. Verifique sua conexão e tente de novo.";
+const SERVER_ERROR = "O sistema não conseguiu concluir o pedido. Tente de novo em instantes.";
+// Recusas de validação da API ("campo: mensagem") em linguagem de quem usa a tela.
+const FIELD_MESSAGES = [
+  [/^patientName:.*obrigatório/, "Informe o nome do paciente."],
+  [/^patientName:/, "O nome do paciente é longo demais."],
+  [/^startsAt:/, "Informe uma data e hora válidas."],
+  [/^from: 'from' deve/, "A data inicial não pode ser depois da data final."],
+  [/^to: intervalo máximo de (\d+ dias)/, "Escolha um período de no máximo $1."],
+  [/^(from|to):/, "Informe as datas do período."],
+];
 
 let catalog = [];
 let session = JSON.parse(sessionStorage.getItem("booked") ?? "[]");
@@ -129,39 +131,47 @@ let loadSeq = 0;
 const professional = () => catalog.find((p) => p.id === $("professional").value);
 const longDate = (date) => new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "2-digit", month: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 // A API já devolve o horário no fuso da clínica; basta recortar o texto.
-const when = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} às ${iso.slice(11, 16)}`;
+const shortDate = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+const when = (iso) => `${shortDate(iso)} às ${iso.slice(11, 16)}`;
 
 async function api(method, path, body) {
-  let status = 0, json;
   try {
     const res = await fetch(path, { method, ...(body && { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) });
-    status = res.status;
-    json = await res.json();
+    const json = await res.json();
+    return { ok: res.ok, status: res.status, json, reason: res.ok ? "" : res.status >= 500 ? SERVER_ERROR : humanize(json.reason) };
   } catch {
-    json = { error: "SEM_RESPOSTA", reason: "não foi possível falar com a API" };
+    return { ok: false, status: 0, reason: NO_ANSWER };
   }
-  $("calls").prepend(el("details", {},
-    el("summary", {}, `${method} ${path} → ${status || "sem resposta"}`),
-    ...(body ? [el("span", { className: "hint" }, "Enviado"), el("pre", {}, JSON.stringify(body, null, 2))] : []),
-    el("span", { className: "hint" }, "Recebido"), el("pre", {}, JSON.stringify(json, null, 2))));
-  while ($("calls").children.length > 10) $("calls").lastChild.remove();
-  return { ok: status >= 200 && status < 300, status, json };
+}
+
+const sentence = (text) => text[0].toUpperCase() + text.slice(1) + (text.endsWith(".") ? "" : ".");
+function humanize(reason) {
+  // Sem data válida, a API também acusa o tamanho do período; só o primeiro motivo ajuda.
+  const parts = reason.split("; ");
+  const badDate = parts.some((part) => /^(from|to): (use o formato|data inexistente)/.test(part));
+  const messages = parts.filter((part) => !badDate || !/^(from: 'from'|to: intervalo)/.test(part)).map((part) => {
+    const [pattern, text] = FIELD_MESSAGES.find(([p]) => p.test(part)) ?? [];
+    return pattern ? part.match(pattern)[0].replace(pattern, text) : sentence(part);
+  });
+  return [...new Set(messages)].join(" ");
 }
 
 function notify(kind, title, ...lines) {
   $("toast").className = kind;
   $("toast").replaceChildren(
     el("div", {}, el("strong", {}, title), ...lines.map((l) => el("p", {}, l))),
-    el("button", { type: "button", onclick: () => $("toast").replaceChildren() }, "Fechar"));
+    el("button", { type: "button", ariaLabel: "Fechar aviso", onclick: () => $("toast").replaceChildren() }, "×"));
 }
-const refusal = ({ status, json }) => `${json.reason} (${status ? status + " " : ""}${json.error})`;
-const notifyRefusal = (res) => notify(res.status === 409 || res.status === 422 ? "warn" : "err", TITLES[res.status] ?? "Algo deu errado", refusal(res));
+const notifyRefusal = (res) => notify(res.status === 409 || res.status === 422 ? "warn" : "err", TITLES[res.status] ?? "Algo deu errado", res.reason);
+
+const zoneName = (timeZone) => new Intl.DateTimeFormat("pt-BR", { timeZone, timeZoneName: "longGeneric" })
+  .formatToParts(new Date()).find((part) => part.type === "timeZoneName").value;
 
 function renderProfessional() {
   const p = professional();
   $("clinic").textContent = p.clinic.name;
   $("info").replaceChildren(...[
-    ["Especialidade", p.specialty], ["Duração padrão", `${p.defaultDurationMinutes} min`], ["Fuso horário", p.clinic.timezone],
+    ["Especialidade", p.specialty], ["Duração padrão", `${p.defaultDurationMinutes} min`], ["Fuso horário", zoneName(p.clinic.timezone)],
     ["Antecedência mínima", `${p.clinic.minAdvanceMinutes} min`], ["Agenda aberta por", `${p.clinic.horizonDays} dias`],
   ].flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
   $("service").replaceChildren(
@@ -178,7 +188,7 @@ async function loadDays(suggest) {
   if (seq !== loadSeq) return; // o filtro mudou enquanto esta resposta vinha
   if (!res.ok) {
     $("total").textContent = "";
-    $("days").replaceChildren(el("p", { className: "closed reason" }, res.json.reason));
+    $("days").replaceChildren(el("p", { className: "closed reason" }, res.reason));
     return notifyRefusal(res);
   }
   const { days } = res.json;
@@ -186,12 +196,12 @@ async function loadDays(suggest) {
   $("total").textContent = `${free.length} ${free.length === 1 ? "horário livre" : "horários livres"} de ${res.json.durationMinutes} min`;
   if (suggest) $("starts").value = free[0]?.slice(0, 16) ?? "";
   $("days").replaceChildren(...days.map(({ date, slots, reason }) => el("article", { className: "day" },
-    el("div", {}, el("h3", {}, longDate(date)), el("p", { className: "hint" }, `${date} · ${slots.length} ${slots.length === 1 ? "livre" : "livres"}`)),
+    el("div", {}, el("h3", {}, longDate(date)), el("p", { className: "hint" }, `${shortDate(date)} · ${slots.length} ${slots.length === 1 ? "livre" : "livres"}`)),
     slots.length
       ? el("div", { className: "slots" }, ...slots.map((s) => el("button", {
           type: "button", ariaLabel: `Agendar ${longDate(date)} às ${s.slice(11, 16)}`, onclick: () => bookOne(s),
         }, s.slice(11, 16))))
-      : el("p", { className: reason ? "closed reason" : "closed" }, reason ?? "Sem horários livres"))));
+      : el("p", { className: reason ? "closed reason" : "closed" }, reason ? sentence(reason) : "Sem horários livres."))));
 }
 
 function renderSession() {
@@ -199,7 +209,7 @@ function renderSession() {
   $("booked").replaceChildren(...(session.length ? session.map((a) => el("li", { className: a.status === "CANCELED" ? "off" : "" },
     el("div", {}, el("strong", {}, when(a.startsAt)), el("p", {}, a.patientName),
       el("p", { className: "hint" }, `${a.professionalName} · ${a.serviceName}`)),
-    el("div", { className: "top" }, el("span", { className: "tag" }, a.status === "CANCELED" ? "Cancelada (CANCELED)" : "Marcada (SCHEDULED)"),
+    el("div", { className: "top" }, el("span", { className: "tag" }, a.status === "CANCELED" ? "Cancelada" : "Confirmada"),
       ...(a.status === "SCHEDULED" ? [el("button", { type: "button", ariaLabel: `Cancelar consulta de ${when(a.startsAt)}`, onclick: () => cancel(a) }, "Cancelar")] : [])),
   )) : [el("li", { className: "hint" }, "Nenhuma consulta marcada ainda.")]));
 }
@@ -234,8 +244,8 @@ const race = () => busy(async () => {
   const results = await Promise.all([send(startsAt), send(startsAt)]);
   const accepted = results.filter((r) => r.ok).length;
   notify(accepted === 1 ? "ok" : accepted ? "err" : "warn",
-    accepted === 1 ? "Só uma das duas marcações passou" : accepted ? "Falha: as duas marcações passaram" : "Nenhuma das duas passou",
-    ...results.map((r, i) => `Requisição ${i + 1}: ${r.ok ? `consulta marcada (${r.status})` : refusal(r)}`));
+    accepted === 1 ? "Só uma das duas tentativas conseguiu o horário" : accepted ? "Erro: o horário foi marcado duas vezes" : "Nenhuma das duas tentativas conseguiu o horário",
+    ...results.map((r, i) => `Tentativa ${i + 1}: ${r.ok ? "consulta confirmada." : `recusada — ${r.reason[0].toLowerCase()}${r.reason.slice(1)}`}`));
   await loadDays(accepted > 0);
 });
 
@@ -244,7 +254,7 @@ const cancel = (a) => busy(async () => {
   if (!res.ok) return notifyRefusal(res);
   a.status = res.json.status;
   renderSession();
-  notify("ok", "Consulta cancelada", `${when(a.startsAt)} está livre de novo`);
+  notify("ok", "Consulta cancelada", `${when(a.startsAt)} foi liberado.`);
   await loadDays(false);
 });
 
@@ -259,7 +269,7 @@ $("race").onclick = race;
   renderSession();
   const res = await api("GET", "/professionals");
   if (!res.ok || !res.json.length) {
-    $("days").textContent = res.ok ? "Nenhum profissional cadastrado. Rode: bun run db:seed -- --relative" : res.json.reason;
+    $("days").textContent = res.ok ? "Nenhum profissional disponível no momento." : res.reason;
     document.querySelectorAll("form button").forEach((b) => (b.disabled = true));
     return;
   }
