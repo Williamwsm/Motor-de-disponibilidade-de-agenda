@@ -31,7 +31,7 @@ bun run db:seed -- --relative   # dados fictícios com datas a partir de hoje (r
 bun run start           # interface e API em http://localhost:3000 (ou `bun run dev`, com watch)
 ```
 
-Abra **http://localhost:3000** para usar a interface web: escolher profissional, serviço e período, marcar com um clique, cancelar e simular a disputa de um horário (duas marcações simultâneas). Os avisos traduzem os motivos da API para linguagem de usuário; os códigos e o JSON estão nos exemplos da seção 5. É um HTML único (`src/http/ui.html`), sem build, que só consome a API; nenhuma regra de agenda é repetida nele. Os seletores vêm de `GET /professionals`, que lista os profissionais com a clínica e os serviços de cada um.
+Abra **http://localhost:3000** para usar a interface web: escolher profissional, serviço e período, ver horários livres, ocupados e dias bloqueados, marcar e cancelar (sempre com confirmação) e simular a disputa de um horário (duas marcações simultâneas). Os avisos traduzem os motivos da API para linguagem de usuário; os códigos e o JSON estão nos exemplos da seção 5. É um HTML único (`src/http/ui.html`), sem build, que só consome a API; nenhuma regra de agenda é repetida nele. Os seletores vêm de `GET /professionals`, que lista os profissionais com a clínica e os serviços de cada um.
 
 Testes e tipos (**não precisam de Docker**: os testes de integração usam PostgreSQL em memória via [PGlite](https://pglite.dev), com as mesmas migrations):
 
