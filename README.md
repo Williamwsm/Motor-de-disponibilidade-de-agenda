@@ -27,8 +27,8 @@ bun install
 cp .env.example .env
 docker compose up -d    # PostgreSQL 16 na porta 5433 do host; aguarde "healthy" em `docker compose ps`
 bun run db:migrate      # cria tabelas, btree_gist e a constraint anti-marcação-dupla
-bun run db:seed         # 1 clínica + 2 profissionais fictícios (idempotente)
-bun run dev             # API em http://localhost:3000
+bun run db:seed -- --relative   # dados fictícios com datas a partir de hoje (recomendado para os curl)
+bun run start           # API em http://localhost:3000 (ou `bun run dev`, com watch)
 ```
 
 Testes e tipos (**não precisam de Docker**: os testes de integração usam PostgreSQL em memória via [PGlite](https://pglite.dev), com as mesmas migrations):
@@ -51,7 +51,17 @@ bun run typecheck
 | Serviço Retorno | `00000000-0000-4000-8000-0000000000e2` | 15 min |
 | Serviço Procedimento | `00000000-0000-4000-8000-0000000000e3` | 60 min |
 
-Consultas do seed (Dra. Ana): 11/01/2027 às 09:00 e 10:00 (marcadas) e 12/01/2027 às 08:00 (cancelada). As datas são fixas em jan/2027; como a API usa o relógio real, os exemplos valem enquanto essas datas estiverem dentro do horizonte de 60 dias. Depois disso, popule um banco limpo com `bun run db:seed -- --relative`: todas as datas andam semanas inteiras para depois de hoje, mantendo dia da semana e horário (os testes continuam usando as datas fixas).
+Consultas do seed (Dra. Ana): 11/01/2027 às 09:00 e 10:00 (marcadas) e 12/01/2027 às 08:00 (cancelada). Essas são as datas do seed fixo (`bun run db:seed`, o mesmo dos testes).
+
+**Datas nos exemplos.** A API usa o relógio real, então datas fixas vencem. Com `bun run db:seed -- --relative`, todas as datas da tabela e dos exemplos andam o mesmo número de semanas, mantendo dia da semana e horário. Nos `curl`, troque assim:
+
+| Data no exemplo | Com `--relative` |
+| --- | --- |
+| 11/01/2027 (segunda) | a segunda-feira **seguinte à próxima segunda** (próxima segunda + 7 dias) |
+| 10, 12, 13 e 14/01/2027 | o domingo anterior e a terça, quarta e quinta dessa mesma semana |
+| 09/02/2027 (Carnaval) | a terça-feira 4 semanas depois da terça dessa semana |
+
+Exemplo: rodando o seed em 19/12/2026 (sábado), 11/01/2027 vira 28/12/2026. O seed não altera um banco já populado (IDs fixos); para trocar de datas, recrie o banco local com `docker compose down -v` (apaga os dados dele) e repita os passos acima.
 
 Serviços por profissional: a Dra. Ana atende Consulta, Retorno e Procedimento; o Dr. Bruno atende Consulta e Retorno.
 
@@ -89,6 +99,7 @@ O banco recusa atomicamente qualquer sobreposição, de qualquer origem. O `[)` 
 - Os slots são gerados em passos da duração da consulta a partir do início de cada intervalo. Um horário fora dessa grade (ex.: 08:07) é aceito no `POST` se couber e estiver livre.
 - Com `serviceId`, a grade de slots usa a duração do serviço (retorno de 15 min gera slots a cada 15 min). A constraint anti-marcação-dupla independe da duração, porque compara os instantes reais de início e fim.
 - `GET availability` aceita no máximo 31 dias por requisição, para limitar o custo de uma única chamada.
+- Em `GET availability`, o `reason` do dia é reservado para bloqueio de dia inteiro e dia sem expediente. Um dia de expediente normal que já passou ou está além do horizonte volta com `slots: []` e sem `reason`; o motivo específico aparece ao tentar marcar (`POST`).
 
 ## 4. O que foi feito vs. o que ficou de fora
 
@@ -110,7 +121,7 @@ O banco recusa atomicamente qualquer sobreposição, de qualquer origem. O `[)` 
 
 ## 5. Exemplos (`curl` + resposta)
 
-As respostas abaixo são reais, geradas pela API sobre o seed. Os `id` gerados variam a cada execução.
+As respostas abaixo são reais, geradas pela API sobre o seed de datas fixas. Os `id` gerados variam a cada execução. Se você usou `--relative`, ajuste as datas conforme a [tabela da seção 2](#2-como-rodar-do-zero).
 
 ### Disponibilidade: `GET /professionals/:id/availability?from&to`
 
@@ -184,7 +195,7 @@ Payload inválido (`"patientName":""`, `"startsAt":"amanhã"`), `400 Bad Request
 | 400 | `VALIDATION_ERROR` | entrada inválida (formato, data inexistente, `from > to`, intervalo > 31 dias, id não-UUID) |
 | 404 | `NOT_FOUND` | profissional, serviço, consulta ou rota inexistente |
 | 409 | `CONFLICT` | horário já ocupado (pelo motor ou pela constraint do banco) |
-| 422 | `SLOT_NOT_ALLOWED` | antecedência, horizonte, expediente ou bloqueio |
+| 422 | `SLOT_NOT_ALLOWED` | antecedência, horizonte, expediente, bloqueio ou serviço que o profissional não atende |
 
 ### Serviços com durações diferentes: `serviceId` opcional
 
@@ -213,6 +224,8 @@ curl -i -X DELETE http://localhost:3000/appointments/4dd4422a-f6e8-40d0-9ddd-61a
 ```json
 { "id": "4dd4422a-f6e8-40d0-9ddd-61a7281bc84b", "status": "CANCELED" }
 ```
+
+A operação é idempotente: repetir o `DELETE` no mesmo `id` devolve o mesmo `200` com `"status": "CANCELED"`.
 
 ### Concorrência: duas marcações simultâneas no mesmo horário
 
