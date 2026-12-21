@@ -52,6 +52,7 @@ dt{color:var(--mute)}dd{margin:0;text-align:right}
 .legend .taken::before{background:#e6eaec;border-color:#c3ced3}
 .legend .shut::before{border-color:#c3ced3;background:repeating-linear-gradient(135deg,#d5dde0 0 3px,#f4f7f8 3px 6px)}
 #suggest{margin-top:8px}
+#demo p{margin-top:6px}
 #summary{background:var(--tint);border-radius:7px;padding:12px 14px}
 .error{color:var(--err);font-size:14px;font-weight:600}
 .error:empty{display:none}
@@ -118,8 +119,10 @@ button.danger:hover{background:#7f1a14}
           <button type="button" id="back">Voltar</button>
           <button class="main">Confirmar agendamento</button>
         </div>
-        <button type="button" id="race">Simular disputa de horário</button>
-        <p class="hint">Simula duas pessoas marcando esse horário ao mesmo tempo. Só uma consegue.</p>
+        <div id="demo" hidden>
+          <button type="button" id="race">Simular disputa de horário</button>
+          <p class="hint">Simula duas pessoas marcando esse horário ao mesmo tempo. Só uma consegue.</p>
+        </div>
       </form>
     </section>
   </div>
@@ -394,6 +397,7 @@ $("starts").oninput = () => { clearErrors(); renderSummary(); };
 $("patient").oninput = () => { clearErrors(); renderSummary(); };
 $("back").onclick = () => { $("starts").value = ""; clearErrors(); renderSummary(); focusGrid(); };
 $("race").onclick = race;
+$("demo").hidden = new URLSearchParams(location.search).get("demo") !== "1"; // modo demonstração: /?demo=1
 
 (async () => {
   renderSession();
