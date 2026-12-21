@@ -2,187 +2,334 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <title>Agenda da clínica</title>
 <link rel="icon" href="data:,">
 <style>
-:root{color-scheme:light;--bg:#f3f6f7;--card:#fff;--ink:#16242c;--mute:#52656f;--line:#d3dde1;--teal:#0b5d63;--teal-dark:#08464b;--tint:#e3f1f1;--ok:#17663a;--warn:#8a4b00;--err:#a3241c}
+:root{
+  --bg:#edf2f0;--surface:#fff;--surface2:#f4f8f7;--ink:#13211d;--muted:#52665f;--line:#d7e1dd;--line2:#c3d2cc;
+  --teal:#0f766e;--teal-deep:#0a5a54;--teal-ink:#fff;--teal-tint:#e2f1ee;--teal-tint2:#cfe8e2;
+  --p1:#0f766e;--p2:#7c4a8c;--p3:#b45309;--amber:#9a6206;--amber-bg:#fdf0d3;--red:#b3372f;--red-bg:#fbe7e4;--green:#177245;--slate:#51606e;
+  --shadow:0 10px 30px rgba(10,50,45,.14);--shadow-sm:0 1px 3px rgba(10,50,45,.08);--radius:14px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0d1513;--surface:#16211e;--surface2:#1b2925;--ink:#e8f1ee;--muted:#a3b8b1;--line:#2a3b36;--line2:#3a4f48;
+  --teal:#2aa79b;--teal-deep:#2aa79b;--teal-ink:#06231f;--teal-tint:#17332e;--teal-tint2:#1e423b;
+  --p1:#2aa79b;--p2:#c79bd6;--p3:#f2b27a;--amber:#e8bc6a;--amber-bg:#3a2e12;--red:#f0938a;--red-bg:#3c1f1c;--green:#6fd598;--slate:#a9bcc9;
+  --shadow:0 10px 30px rgba(0,0,0,.5);--shadow-sm:0 1px 3px rgba(0,0,0,.4);
+}}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;min-height:100dvh;display:flex;flex-direction:column}
-body:has(#toast:not(:empty)){padding-bottom:140px}
+html{scrollbar-gutter:stable}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:36px}
+input,select{font:inherit;color:inherit}
+button:disabled{opacity:.5;cursor:progress}
+:focus-visible{outline:3px solid #2f8fd0;outline-offset:2px;border-radius:6px}
+.num{font-variant-numeric:tabular-nums}
 h1,h2,h3,p{margin:0}
-h1{font-size:26px;line-height:1.15;font-weight:600}
-h2{font-size:18px;font-weight:600}
-header{background:var(--teal);color:#fff;padding:22px clamp(16px,2vw,40px)}
-header p{color:#d5e8e8;margin-top:4px}
-main{flex:1;display:grid;gap:24px;align-content:start;padding:24px clamp(16px,2vw,40px)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px}
-label{display:grid;gap:5px;font-size:14px;font-weight:600}
-input,select,button{font:inherit;min-height:44px;border-radius:7px;border:1px solid #8fa2ab;background:#fff;color:inherit;padding:8px 11px;width:100%}
-input,select{font-weight:400}
-button{cursor:pointer;font-weight:600;border-color:var(--teal);color:var(--teal)}
-button:hover{background:var(--tint)}
-button:disabled{opacity:.55;cursor:progress}
-button.main{background:var(--teal);color:#fff}
-button.main:hover{background:var(--teal-dark)}
-button.danger{background:var(--err);border-color:var(--err);color:#fff}
-button.danger:hover{background:#7f1a14}
-:focus-visible{outline:3px solid #2f8fd0;outline-offset:2px}
-.hint{color:var(--mute);font-size:14px}
-.error{color:var(--err);font-size:14px;font-weight:600}
+
+header.top{position:sticky;top:0;z-index:40;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:var(--shadow-sm)}
+.top-in{max-width:1440px;margin:0 auto;padding:10px 18px;display:flex;align-items:center;gap:14px}
+.brand{display:flex;align-items:center;gap:11px;flex:1}
+.brand-mark{width:38px;height:38px;border-radius:11px;background:var(--teal);color:var(--teal-ink);display:grid;place-items:center;flex:none;font-size:24px;font-weight:700;line-height:1}
+.brand h1{font-size:17px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand .sub{font-size:12.5px;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;padding:0 16px;border-radius:11px;font-weight:700;font-size:14.5px;border:1px solid transparent;white-space:nowrap}
+.btn-primary{background:var(--teal);color:var(--teal-ink)}
+.btn-primary:hover{background:var(--teal-deep)}
+.btn-ghost{border-color:var(--line2);background:var(--surface)}
+.btn-ghost:hover{background:var(--surface2)}
+.btn-danger{background:var(--red);color:#fff}
+@media (prefers-color-scheme:dark){.btn-danger{color:#2b0f0d}}
+.link{color:var(--teal-deep);font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:0 2px;min-height:0}
+@media (prefers-color-scheme:dark){.link{color:var(--teal)}}
+
+.toolbar{max-width:1440px;margin:0 auto;padding:16px 18px 0;display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.toolbar h2{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.daystats{font-size:14px;color:var(--muted);margin-top:2px}
+.daystats b{color:var(--ink)}
+.spacer{flex:1}
+.seg{display:inline-flex;background:var(--surface);border:1px solid var(--line2);border-radius:11px;padding:3px;gap:2px}
+.seg button{height:34px;padding:0 16px;border-radius:8px;font-weight:700;font-size:14px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--teal);color:var(--teal-ink)}
+.datenav{display:inline-flex;align-items:center;gap:6px}
+.iconbtn{width:40px;height:40px;border-radius:11px;border:1px solid var(--line2);background:var(--surface);display:grid;place-items:center;font-size:20px;line-height:1}
+.iconbtn:hover{background:var(--surface2)}
+
+.layout{max-width:1440px;margin:0 auto;padding:14px 18px 40px;display:grid;grid-template-columns:274px minmax(0,1fr);gap:16px;align-items:start}
+aside.side{display:grid;gap:14px;position:sticky;top:76px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-sm)}
+.card-pad{padding:14px 16px}
+.card h3{margin:0 0 10px;font-size:13px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.rules{display:grid;gap:4px;font-size:13.5px;color:var(--muted);margin:0;padding:0;list-style:none}
+
+.minical-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.minical-head .m{font-weight:800;font-size:15px}
+.minical-head button{width:32px;height:32px;border-radius:8px;color:var(--muted);font-size:18px}
+.minical-head button:hover{background:var(--surface2)}
+.minical{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.minical .dow{font-size:11px;font-weight:700;color:var(--muted);padding:2px 0}
+.minical .day{position:relative;height:34px;min-height:34px;border-radius:9px;font-size:13.5px;font-weight:600;padding-bottom:5px}
+.minical .day:hover{background:var(--surface2)}
+.minical .day.out{color:var(--muted);opacity:.5}
+.minical .day.today{box-shadow:inset 0 0 0 2px var(--teal)}
+.minical .day.holiday{color:var(--red)}
+.minical .day.sel{background:var(--teal);color:var(--teal-ink)}
+.minical .dots{position:absolute;bottom:3px;left:0;right:0;display:flex;justify-content:center;gap:2.5px}
+.minical .dots i{width:4px;height:4px;border-radius:50%;background:var(--teal)}
+.minical .day.sel .dots i{background:var(--teal-ink)}
+
+.prof-row{display:flex;align-items:center;gap:10px;padding:8px 0}
+.prof-row+.prof-row{border-top:1px solid var(--line)}
+.avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;flex:none;color:#fff;background:var(--c)}
+@media (prefers-color-scheme:dark){.avatar{color:#0d1513}}
+.grow{flex:1}
+.prof-row .name,.tl-prof .name{font-weight:700;font-size:14.5px;line-height:1.25}
+.spec{font-size:12.5px;color:var(--muted)}
+.switch{width:46px;height:28px;min-height:28px;border-radius:999px;background:var(--line2);position:relative;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
+.switch[aria-pressed=true]{background:var(--teal)}
+.switch[aria-pressed=true]::after{left:21px}
+
+.timeline-card{overflow:hidden}
+.mobile-profs{display:none}
+.tl-head{display:grid;border-bottom:1px solid var(--line)}
+.tl-head .gutter-cell{border-right:1px solid var(--line)}
+.tl-prof{padding:12px 16px;display:flex;align-items:center;gap:11px;border-right:1px solid var(--line)}
+.tl-prof:last-child{border-right:0}
+.tl-prof .name{font-size:16px;font-weight:800}
+.tl-prof .count{margin-left:auto;text-align:right;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.tl-prof .count b{color:var(--ink);font-size:15px}
+.tl-body{position:relative;display:grid}
+.tl-gutter{position:relative;border-right:1px solid var(--line)}
+.tl-gutter span{position:absolute;right:8px;transform:translateY(-50%);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;font-weight:600}
+.tl-col{position:relative;border-right:1px solid var(--line)}
+.tl-col:last-child{border-right:0}
+.hourline,.halfline{position:absolute;left:0;right:0;border-top:1px solid var(--line);opacity:.65;pointer-events:none}
+.halfline{border-top-style:dashed;opacity:.45}
+.band{position:absolute;left:6px;right:6px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;padding:4px 10px;overflow:hidden;
+  background:repeating-linear-gradient(45deg,var(--surface2) 0 10px,transparent 10px 20px);border:1px solid var(--line);color:var(--muted)}
+.band .bt{font-weight:800;font-size:13.5px;color:var(--ink)}
+.band .bd{font-size:12.5px}
+.band.named{background:var(--amber-bg);border-color:transparent}
+.band.named .bt,.band.named .bd{color:var(--amber)}
+.gap{position:absolute;left:6px;right:6px;border:1.5px dashed var(--teal);border-radius:10px;background:color-mix(in srgb,var(--teal-tint) 55%,transparent);
+  color:var(--teal-deep);font-weight:700;font-size:13px;text-align:left;padding:4px 12px;display:flex;align-items:center;gap:8px;overflow:hidden;min-height:0}
+@media (prefers-color-scheme:dark){.gap{color:var(--teal)}}
+.gap:hover{background:var(--teal-tint)}
+.gap .plus{width:20px;height:20px;border-radius:50%;background:var(--teal);color:var(--teal-ink);display:grid;place-items:center;flex:none;font-size:15px;line-height:1}
+.gap small{font-weight:600;color:var(--muted);font-size:12px}
+.appt{position:absolute;left:6px;right:6px;border-radius:10px;text-align:left;overflow:hidden;padding:4px 11px 4px 14px;border:1px solid var(--line2);background:var(--surface);
+  box-shadow:var(--shadow-sm);display:flex;flex-direction:column;justify-content:center;gap:1px;min-height:0;z-index:2}
+.appt:hover{border-color:var(--c)}
+.appt::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--c)}
+.appt .row1{display:flex;align-items:center;gap:8px}
+.appt .time{font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.appt .patient{font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.appt .row2{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nowline{position:absolute;right:0;height:2px;background:var(--red);z-index:5;pointer-events:none}
+.nowline .tag{position:absolute;left:4px;top:-11px;background:var(--red);color:#fff;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;font-variant-numeric:tabular-nums}
+@media (prefers-color-scheme:dark){.nowline .tag{color:#2b0f0d}}
+.notice{display:flex;gap:10px;padding:12px 14px;border-radius:12px;font-size:13.5px;background:var(--amber-bg);color:var(--amber);font-weight:600}
+.timeline-card>.notice{margin:12px;border-radius:10px}
+.notice.danger{background:var(--red-bg);color:var(--red);flex-direction:column}
+.empty-state{padding:56px 28px;text-align:center;color:var(--muted)}
+.empty-state h3{font-size:21px;font-weight:800;color:var(--ink);margin-bottom:6px}
+
+.week-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+.week-day{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px;text-align:left;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:8px;min-height:180px;justify-content:flex-start}
+.week-day:hover{border-color:var(--teal)}
+.week-day.today{box-shadow:inset 0 0 0 2px var(--teal)}
+.week-day.sel{border-color:var(--teal)}
+.week-day .dow{font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.week-day .dnum{font-size:24px;font-weight:800;line-height:1}
+.week-day .wstat{font-size:12.5px;color:var(--muted)}
+.week-day .wstat b{color:var(--ink)}
+.week-day .mini{display:grid;gap:4px}
+.week-day .mini span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.week-day .mini i{width:8px;height:8px;border-radius:3px;flex:none}
+.week-day .closed{font-size:13px;font-weight:700;color:var(--red)}
+.week-day .closed.dim{color:var(--muted)}
+
+.scrim{position:fixed;inset:0;background:rgba(8,30,27,.45);z-index:70;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(480px,100vw);background:var(--surface);z-index:80;box-shadow:var(--shadow);transform:translateX(102%);transition:transform .25s ease;display:flex;flex-direction:column}
+.drawer.open{transform:none}
+@media (prefers-reduced-motion:reduce){.drawer,.scrim,.switch::after{transition:none}}
+.drawer-head{padding:18px 22px 0;display:flex;align-items:flex-start;gap:12px}
+.drawer-head h2{font-size:21px;font-weight:800;letter-spacing:-.01em}
+.drawer-head .sub{font-size:13.5px;color:var(--muted);margin-top:2px}
+.drawer-head .iconbtn{margin-left:auto;flex:none}
+.drawer-body{flex:1;overflow-y:auto;padding:18px 22px 24px;display:grid;gap:8px;align-content:start}
+.drawer-foot{padding:14px 22px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap}
+.drawer-foot .btn{flex:1;height:46px}
+.field-lbl{font-size:13px;font-weight:800;margin-top:12px;display:block}
+.field-lbl:first-child{margin-top:0}
+.text-input{width:100%;height:46px;border:1px solid var(--line2);border-radius:11px;background:var(--surface2);padding:0 14px;font-size:15px;margin-top:6px}
+.text-input[aria-invalid=true]{border:2px solid var(--red)}
+.option{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:11px 14px;border:1.5px solid var(--line);border-radius:13px;background:var(--surface)}
+.option[aria-pressed=true]{border-color:var(--teal);background:var(--teal-tint)}
+.option .t{font-weight:700;font-size:15px}
+.option .d{font-size:13px;color:var(--muted)}
+.option .check{width:24px;height:24px;border-radius:50%;border:2px solid var(--line2);flex:none;display:grid;place-items:center;color:transparent;font-size:13px}
+.option[aria-pressed=true] .check{background:var(--teal);border-color:var(--teal);color:var(--teal-ink)}
+.options{display:grid;gap:8px}
+.slot-day{font-size:13px;font-weight:700;color:var(--muted);margin:8px 0 6px}
+.slot-day::first-letter{text-transform:uppercase}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line2);font-weight:700;font-size:14px;background:var(--surface)}
+.chip:hover{border-color:var(--teal)}
+.chip[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:var(--teal-ink)}
+.error{color:var(--red);font-size:13.5px;font-weight:700}
 .error:empty{display:none}
-[aria-invalid=true]{border:2px solid var(--err)}
-.bar{display:grid;gap:14px}
-.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
-.daynav{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center}
-.daynav button{width:auto}
-.daynav h2{text-align:center;font-size:20px}
-.daynav h2::first-letter{text-transform:uppercase}
-.cols{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,26vw,420px);gap:24px;align-items:start}
-.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;align-items:center}
-#count{font-size:18px;font-weight:600}
-#nextfree{width:auto;border:0;background:var(--tint)}
-.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;list-style:none;margin:12px 0 0;padding:0}
-.legend li::before{content:"";display:inline-block;width:16px;height:16px;margin-right:7px;vertical-align:-3px;border-radius:4px;border:1px solid #a9c8ca;background:#fff}
-.legend .picked::before{content:"✓";background:var(--teal);border-color:var(--teal);color:#fff;font-size:12px;line-height:14px;text-align:center}
-.legend .appt::before{border:0;border-left:4px solid var(--teal);background:var(--tint)}
-.legend .pause::before{border-color:#c3ced3;background:repeating-linear-gradient(135deg,#d5dde0 0 3px,#f4f7f8 3px 6px)}
-.state{margin-top:14px;border-radius:7px;padding:12px 14px;font-weight:600;background:repeating-linear-gradient(135deg,#e9eef0 0 8px,#f4f7f8 8px 16px)}
-#timeline{list-style:none;margin:10px 0 0;padding:0}
-.row{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:6px 14px;align-items:start;padding:12px 14px;margin-top:8px;border-radius:8px;border:1px solid var(--line);overflow-wrap:anywhere}
-.row .time{font-variant-numeric:tabular-nums;font-weight:600;padding-top:1px}
-.row.appt{border-left:5px solid var(--teal);background:var(--tint)}
-.row.appt>button{width:auto}
-.row.pause{background:repeating-linear-gradient(135deg,#e9eef0 0 8px,#f4f7f8 8px 16px)}
-.row.off,.row.na{background:#f4f7f8;color:var(--mute)}
-.row.off .time,.row.na .time{font-weight:400}
-.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:8px;margin-top:8px}
-.slots button{padding:6px;font-variant-numeric:tabular-nums;border-color:#a9c8ca}
-.slots button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
-.slots button[aria-pressed=true]::before{content:"✓";margin-right:4px}
-.ask{grid-column:1/-1;background:#fdeeec;border-radius:7px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px}
-.ask p{flex-basis:100%}
-.ask button{width:auto}
-#panel{display:grid;gap:14px}
-#book{display:grid;gap:14px}
-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:14px}
-dt{color:var(--mute)}dd{margin:0;text-align:right}
-#summary{background:var(--tint);border-radius:7px;padding:12px 14px}
-#summary dd:last-child{font-size:18px;font-weight:600}
-.actions{display:grid;grid-template-columns:auto 1fr;gap:12px}
-#demo p{margin-top:6px}
-#toast{position:fixed;inset:auto 16px 16px;margin:auto;max-width:520px;background:var(--soft);border-left:5px solid var(--c);border-radius:8px;padding:16px 12px 16px 18px;box-shadow:0 8px 28px #16242c38;display:flex;gap:16px;align-items:start;justify-content:space-between}
-#toast:empty{display:none}
-#toast strong{color:var(--c);display:block;margin-bottom:2px}
-#toast p{overflow-wrap:anywhere}
-#toast button{width:44px;flex:none;margin:-8px 0;padding:0;border:0;background:none;color:var(--mute);font-size:22px;font-weight:400}
-#toast button:hover{color:var(--ink)}
-.ok{--c:var(--ok);--soft:#eaf6ef}.warn{--c:var(--warn);--soft:#fdf4e3}.err{--c:var(--err);--soft:#fdeeec}.info{--c:#3d5260;--soft:#eef2f4}
-/* Desktop: o painel de confirmação acompanha a rolagem da linha do tempo. */
-@media(min-width:901px){#panel{position:sticky;top:24px;max-height:calc(100dvh - 48px);overflow-y:auto}}
-@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){main,.cols{gap:16px}main{padding-block:16px}.card{padding:16px}
-  .daynav{grid-template-columns:1fr 1fr 1fr}.daynav h2{grid-column:1/-1;grid-row:1}.daynav button{width:100%}
-  .row{grid-template-columns:minmax(0,1fr) auto}.row .time{grid-column:1/-1}}
+.hint{color:var(--muted);font-size:13.5px}
+.summary-box{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:6px 0 0;display:grid}
+.summary-box div{display:flex;justify-content:space-between;gap:16px;padding:11px 16px;font-size:14.5px}
+.summary-box div+div{border-top:1px solid var(--line)}
+.summary-box dt{color:var(--muted);font-weight:600}
+.summary-box dd{margin:0;font-weight:700;text-align:right}
+.detail-hero{display:flex;gap:14px;align-items:center;margin-bottom:8px}
+.detail-hero .avatar{width:52px;height:52px;font-size:17px}
+.detail-hero .name{font-size:19px;font-weight:800;line-height:1.2}
+.detail-hero .meta{font-size:13.5px;color:var(--muted)}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.danger-text{color:var(--red);justify-content:flex-start}
+
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:100;background:var(--ink);color:var(--bg);border-left:6px solid var(--c);border-radius:14px;box-shadow:var(--shadow);
+  padding:12px 10px 12px 16px;display:flex;align-items:flex-start;gap:12px;width:max-content;max-width:min(560px,calc(100vw - 28px))}
+.toast:empty{display:none}
+.toast strong{display:block;font-size:14.5px}
+.toast p{font-size:13.5px;opacity:.85;overflow-wrap:anywhere}
+.toast button{color:inherit;opacity:.8;font-size:20px;width:36px;flex:none}
+.ok{--c:#3fbf7f}.warn{--c:#e8bc6a}.err{--c:#f0938a}.info{--c:#a9bcc9}
+footer.foot{max-width:1440px;margin:0 auto;padding:0 18px 34px;color:var(--muted);font-size:13px}
+
+@media (max-width:1020px){
+  .layout{grid-template-columns:1fr}
+  .layout main{order:1}
+  aside.side{order:2;position:static;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start}
+  .week-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .week-day{min-height:0}
+}
+@media (max-width:700px){
+  .top-in{padding:10px 14px}
+  .brand .sub{display:none}
+  .toolbar{padding:14px 14px 0}
+  .toolbar h2{font-size:21px}
+  .layout{padding:12px 14px 32px}
+  .prof-card{display:none}
+  .mobile-profs{display:flex;padding:10px 12px 0}
+  .mobile-profs .seg{width:100%}
+  .mobile-profs .seg button{flex:1}
+  .week-grid{grid-template-columns:1fr}
+  .tl-prof .count{display:none}
+  .two-col{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
-<header>
-  <h1 id="clinic">Agenda da clínica</h1>
-  <p>Demonstração com dados fictícios. Não use nomes de pacientes reais.</p>
-</header>
-<main>
-  <section class="card bar" aria-label="Profissional, serviço e dia">
-    <div class="filters">
-      <label>Profissional<select id="professional"></select></label>
-      <label>Serviço<select id="service"></select></label>
+<div id="app">
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">+</div>
+      <div><h1 id="clinic">Agenda da clínica</h1><div class="sub">Agenda da recepção · dados fictícios</div></div>
     </div>
-    <nav class="daynav" aria-label="Dia">
-      <button type="button" id="prev">‹ Anterior</button>
-      <h2 id="day" aria-live="polite">Carregando…</h2>
-      <button type="button" id="next">Próximo ›</button>
-      <button type="button" id="today">Hoje</button>
-    </nav>
-    <p class="hint" id="rules"></p>
-  </section>
-  <div class="cols">
-    <section class="card" aria-labelledby="day">
-      <div class="top"><p id="count"></p><button type="button" id="nextfree" hidden></button></div>
-      <ul class="legend" aria-label="Legenda"><li>Livre</li><li class="picked">Selecionado</li><li class="appt">Consulta marcada</li><li class="pause">Pausa, bloqueio ou fora do expediente</li></ul>
-      <p class="state" id="state" hidden></p>
-      <ol id="timeline" aria-label="Linha do tempo do dia"></ol>
-    </section>
-    <aside class="card" id="panel" aria-label="Marcar consulta">
-      <div id="idle">
-        <h2>Marcar consulta</h2>
-        <p class="hint">Escolha um horário livre na linha do tempo. Use as setas para percorrer os horários e Enter para escolher.</p>
-      </div>
-      <form id="book" hidden novalidate>
-        <h2>Confirmar agendamento</h2>
-        <dl id="summary"></dl>
-        <div>
-          <label>Paciente (nome fictício)<input id="patient" placeholder="Ex.: Maria Silva (fictício)" autocomplete="off" aria-describedby="patient-error"></label>
-          <p class="error" id="patient-error"></p>
-        </div>
-        <p class="error" id="slot-error"></p>
-        <button type="button" id="suggest" hidden></button>
-        <div class="actions">
-          <button type="button" id="back">Voltar</button>
-          <button class="main">Confirmar agendamento</button>
-        </div>
-        <div id="demo" hidden>
-          <button type="button" id="race">Simular disputa de horário</button>
-          <p class="hint">Simula duas pessoas marcando esse horário ao mesmo tempo. Só uma consegue.</p>
-        </div>
-      </form>
-    </aside>
+    <button type="button" class="btn btn-primary" id="btnNew">+ Nova consulta</button>
   </div>
-</main>
-<div id="toast" role="status"></div>
+</header>
+
+<div class="toolbar">
+  <div><h2 id="title" aria-live="polite">Carregando…</h2><div class="daystats" id="stats"></div></div>
+  <div class="spacer"></div>
+  <div class="seg" role="group" aria-label="Visão">
+    <button type="button" id="viewDay" aria-pressed="true">Dia</button>
+    <button type="button" id="viewWeek" aria-pressed="false">Semana</button>
+  </div>
+  <div class="datenav">
+    <button type="button" class="iconbtn" id="prev" aria-label="Anterior">‹</button>
+    <button type="button" class="btn btn-ghost" id="today">Hoje</button>
+    <button type="button" class="iconbtn" id="next" aria-label="Próximo">›</button>
+  </div>
+</div>
+
+<div class="layout">
+  <aside class="side">
+    <div class="card card-pad">
+      <div class="minical-head">
+        <span class="m" id="mcTitle"></span>
+        <span><button type="button" id="mcPrev" aria-label="Mês anterior">‹</button><button type="button" id="mcNext" aria-label="Próximo mês">›</button></span>
+      </div>
+      <div class="minical" id="minical" aria-label="Calendário do mês"></div>
+    </div>
+    <div class="card card-pad prof-card"><h3>Profissionais</h3><div id="profs"></div></div>
+    <div class="card card-pad"><h3>Regras da clínica</h3><ul class="rules" id="rules"></ul></div>
+  </aside>
+  <main id="main"></main>
+</div>
+<footer class="foot">Todos os pacientes e profissionais são fictícios. Não use nomes de pacientes reais.</footer>
+</div>
+
+<div class="scrim" id="scrim"></div>
+
+<section class="drawer" id="bookDrawer" role="dialog" aria-modal="true" aria-labelledby="bookTitle" hidden>
+  <div class="drawer-head">
+    <div><h2 id="bookTitle">Nova consulta</h2><div class="sub">Escolha serviço e horário livre, informe o paciente e confirme.</div></div>
+    <button type="button" class="iconbtn" data-close aria-label="Fechar">×</button>
+  </div>
+  <form class="drawer-body" id="bookForm" novalidate>
+    <label class="field-lbl" for="bkProf">Profissional</label>
+    <select class="text-input" id="bkProf"></select>
+    <span class="field-lbl" id="bkServicesLbl">Serviço</span>
+    <div class="options" id="bkServices" role="group" aria-labelledby="bkServicesLbl"></div>
+    <span class="field-lbl" id="bkSlotsLbl">Horários livres</span>
+    <p class="notice" id="bkNotice" hidden></p>
+    <div id="bkSlots" role="group" aria-labelledby="bkSlotsLbl"></div>
+    <label class="field-lbl" for="patient">Paciente (nome fictício)</label>
+    <input class="text-input" id="patient" placeholder="Ex.: Maria Silva (fictício)" autocomplete="off" aria-describedby="patient-error">
+    <p class="error" id="patient-error"></p>
+    <dl class="summary-box" id="bkSummary" aria-label="Resumo"></dl>
+    <p class="error" id="bkError" role="alert"></p>
+    <button type="button" class="btn btn-ghost" id="bkSuggest" hidden></button>
+  </form>
+  <div class="drawer-foot">
+    <button type="button" class="btn btn-ghost" data-close>Voltar</button>
+    <button type="submit" form="bookForm" class="btn btn-primary" id="bkConfirm">Confirmar agendamento</button>
+    <button type="button" class="btn btn-ghost" id="race" hidden>Simular disputa de horário</button>
+  </div>
+</section>
+
+<section class="drawer" id="detailDrawer" role="dialog" aria-modal="true" aria-labelledby="detailTitle" hidden>
+  <div class="drawer-head">
+    <div><h2 id="detailTitle">Consulta</h2><div class="sub" id="detailSub"></div></div>
+    <button type="button" class="iconbtn" data-close aria-label="Fechar">×</button>
+  </div>
+  <div class="drawer-body" id="detailBody"></div>
+</section>
+
+<div class="toast" id="toast" role="status"></div>
 <script>
 {
 const $ = (id) => document.getElementById(id);
-// Texto da API entra sempre como texto, nunca como HTML.
-const el = (tag, props = {}, ...children) => {
+// Texto da API entra sempre como texto (textContent), nunca como HTML.
+const el = (tag, { attrs = {}, ...props } = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  node.append(...children.filter((c) => c != null && c !== false && c !== ""));
   return node;
 };
-const TITLES = { 201: "Consulta confirmada", 400: "Confira os dados", 404: "Não encontrado", 409: "Não foi possível agendar", 422: "Não foi possível agendar" };
+const TITLES = { 400: "Confira os dados", 404: "Não encontrado", 409: "Não foi possível agendar", 422: "Não foi possível agendar" };
 const NO_ANSWER = "Não foi possível conectar ao sistema. Verifique sua conexão e tente de novo.";
 const SERVER_ERROR = "O sistema não conseguiu concluir o pedido. Tente de novo em instantes.";
 // Recusas de validação da API ("campo: mensagem") em linguagem de quem usa a tela.
 const FIELD_MESSAGES = [
   [/^patientName:.*obrigatório/, "Informe o nome do paciente."],
   [/^patientName:/, "O nome do paciente é longo demais."],
-  [/^startsAt:/, "Escolha um horário na linha do tempo."],
+  [/^startsAt:/, "Escolha um horário livre."],
   [/^(from|to):/, "Data inválida."],
 ];
-
-let catalog = [];
-let today = "", day = "";
-let data = null; // o dia carregado: { free, duration, appts, sched }
-let selected = null; // horário livre escolhido (ISO com offset)
-let confirming = null; // id da consulta que espera confirmação de cancelamento
-let nextFree = null;
-let loadSeq = 0, nextSeq = 0;
-
-const professional = () => catalog.find((p) => p.id === $("professional").value);
-const serviceLabel = () => $("service").selectedOptions[0]?.textContent ?? "";
-const addDays = (date, n) => new Date(Date.parse(date) + n * 86_400_000).toISOString().slice(0, 10);
-const longDate = (date) => new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "2-digit", month: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
-// A API já devolve o horário no fuso da clínica; basta recortar o texto.
-const shortDate = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-const hm = (iso) => iso.slice(11, 16);
-const when = (iso) => `${shortDate(iso)} às ${hm(iso)}`;
-const endOf = (iso) => new Intl.DateTimeFormat("pt-BR", { timeZone: professional().clinic.timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
-  .format(Date.parse(iso) + data.duration * 60_000);
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const hours = (min) => (min % 60 ? `${min} min` : plural(min / 60, "hora", "horas"));
-const months = (days) => (days % 30 ? plural(days, "dia", "dias") : plural(days / 30, "mês", "meses"));
-const zoneName = (timeZone) => new Intl.DateTimeFormat("pt-BR", { timeZone, timeZoneName: "longGeneric" })
-  .formatToParts(new Date()).find((part) => part.type === "timeZoneName").value;
 
 async function api(method, path, body) {
   try {
@@ -193,32 +340,374 @@ async function api(method, path, body) {
     return { ok: false, status: 0, json: {}, reason: NO_ANSWER };
   }
 }
-
 const sentence = (text) => text[0].toUpperCase() + text.slice(1) + (text.endsWith(".") ? "" : ".");
-function humanize(reason) {
-  const messages = reason.split("; ").map((part) => {
-    const [pattern, text] = FIELD_MESSAGES.find(([p]) => p.test(part)) ?? [];
-    return pattern ? text : sentence(part);
-  });
-  return [...new Set(messages)].join(" ");
-}
+const humanize = (reason) => [...new Set(reason.split("; ").map((part) => FIELD_MESSAGES.find(([p]) => p.test(part))?.[1] ?? sentence(part)))].join(" ");
 
+let toastTimer;
 function notify(kind, title, ...lines) {
-  $("toast").className = kind;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").replaceChildren(), 8000);
+  $("toast").className = `toast ${kind}`;
   $("toast").replaceChildren(
     el("div", {}, el("strong", {}, title), ...lines.map((l) => el("p", {}, l))),
     el("button", { type: "button", ariaLabel: "Fechar aviso", onclick: () => $("toast").replaceChildren() }, "×"));
 }
 const notifyRefusal = (res) => notify(res.status === 409 || res.status === 422 ? "warn" : "err", TITLES[res.status] ?? "Algo deu errado", res.reason);
 
-function clearErrors() {
+/* ---------- datas e formatação ---------- */
+const addDays = (date, n) => new Date(Date.parse(date) + n * 86_400_000).toISOString().slice(0, 10);
+const weekday = (date) => new Date(`${date}T00:00:00Z`).getUTCDay();
+const fmt = (date, opts) => new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", ...opts }).format(new Date(`${date}T00:00:00Z`));
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const longDay = (date) => fmt(date, { weekday: "long", day: "numeric", month: "long" });
+const shortDay = (date) => fmt(date, { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", "");
+// A API devolve horários no fuso da clínica; basta recortar o texto.
+const hm = (iso) => iso.slice(11, 16);
+const when = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} às ${hm(iso)}`;
+const toMin = (t) => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+const fmtMin = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const hours = (min) => (min % 60 ? `${min} min` : plural(min / 60, "hora", "horas"));
+const months = (days) => (days % 30 ? plural(days, "dia", "dias") : plural(days / 30, "mês", "meses"));
+const clockIn = (zone, instant) => new Intl.DateTimeFormat("pt-BR", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(instant);
+
+/* ---------- catálogo ---------- */
+let catalog = [];
+const prof = (id) => catalog.find((p) => p.id === id);
+const colorOf = (p) => `var(--p${(catalog.indexOf(p) % 3) + 1})`;
+const initials = (name) => name.replace(/^dra?\.?\s+/i, "").split(/\s+/).map((s) => s[0]).slice(0, 2).join("").toUpperCase();
+const avatar = (p, text = initials(p.name)) => el("span", { className: "avatar", style: `--c:${colorOf(p)}`, attrs: { "aria-hidden": "true" } }, text);
+const services = (p) => (p.services.length ? p.services : [{ id: "", name: "Atendimento", durationMinutes: p.defaultDurationMinutes }]);
+// Serviço de referência da linha do tempo (vazios e contagem de vagas): o primeiro do catálogo do profissional.
+const refService = (p) => services(p)[0];
+const durationOf = (p, serviceId) => services(p).find((s) => s.id === serviceId)?.durationMinutes ?? p.defaultDurationMinutes;
+const endOf = (p, iso, serviceId) => clockIn(p.clinic.timezone, Date.parse(iso) + durationOf(p, serviceId) * 60_000);
+const serviceParam = (serviceId) => (serviceId ? `&serviceId=${serviceId}` : "");
+const query = (p, path, from, to, extra = "") => api("GET", `/professionals/${p.id}/${path}?from=${from}&to=${to}${extra}`);
+
+/* ---------- estado ---------- */
+const state = { view: "day", date: "", today: "", month: "", visible: new Set(), mobileProf: "" };
+let days = null; // profId -> [{ date, sched, appts, free }] do período em tela
+let monthData = {}; // date -> { counts: { profId: n }, holiday? }
+let nextFree = {}; // profId -> primeiro horário livre (serviço de referência) a partir de hoje
+let viewSeq = 0, monthSeq = 0, nextSeq = 0;
+const mobile = matchMedia("(max-width:700px)");
+const visibleProfs = () => (mobile.matches ? catalog.filter((p) => p.id === state.mobileProf) : catalog.filter((p) => state.visible.has(p.id)));
+const weekStart = (date) => addDays(date, -((weekday(date) + 6) % 7));
+const range = () => (state.view === "week" ? [weekStart(state.date), addDays(weekStart(state.date), 6)] : [state.date, state.date]);
+const lastDayOf = (month) => addDays(`${addDays(`${month}-01`, 32).slice(0, 7)}-01`, -1);
+
+async function loadView() {
+  const seq = ++viewSeq, [from, to] = range();
+  days = null;
+  render();
+  const res = await Promise.all(catalog.map((p) => Promise.all([
+    query(p, "schedule", from, to), query(p, "appointments", from, to), query(p, "availability", from, to, serviceParam(refService(p).id)),
+  ])));
+  if (seq !== viewSeq) return; // o período mudou enquanto estas respostas vinham
+  const failed = res.flat().find((r) => !r.ok);
+  if (failed) {
+    $("main").replaceChildren(el("div", { className: "card empty-state" }, el("h3", {}, "Não foi possível carregar a agenda"), el("p", {}, failed.reason)));
+    return notifyRefusal(failed);
+  }
+  days = Object.fromEntries(catalog.map((p, i) => {
+    const [sched, appts, avail] = res[i];
+    return [p.id, sched.json.days.map((d, j) => ({ date: d.date, sched: d, free: avail.json.days[j].slots, appts: appts.json.filter((a) => a.startsAt.startsWith(d.date)) }))];
+  }));
+  render();
+}
+
+async function loadMonth() {
+  const seq = ++monthSeq, from = `${state.month}-01`, to = lastDayOf(state.month);
+  const res = await Promise.all(catalog.map((p) => Promise.all([query(p, "appointments", from, to), query(p, "schedule", from, to)])));
+  if (seq !== monthSeq) return;
+  monthData = {};
+  const at = (date) => (monthData[date] ??= { counts: {} });
+  catalog.forEach((p, i) => {
+    const [appts, sched] = res[i];
+    if (appts.ok) for (const a of appts.json) at(a.startsAt.slice(0, 10)).counts[p.id] = (at(a.startsAt.slice(0, 10)).counts[p.id] ?? 0) + 1;
+    if (sched.ok) for (const d of sched.json.days) if (d.closed?.by === "clinic") at(d.date).holiday = d.closed.reason;
+  });
+  renderMinical();
+}
+
+async function loadNextFree() {
+  const seq = ++nextSeq;
+  const res = await Promise.all(catalog.map((p) => query(p, "availability", state.today, addDays(state.today, 30), serviceParam(refService(p).id))));
+  if (seq !== nextSeq) return;
+  nextFree = Object.fromEntries(catalog.map((p, i) => [p.id, res[i].ok ? res[i].json.days.flatMap((d) => d.slots)[0] ?? null : null]));
+  renderStats();
+}
+const refreshAll = () => Promise.all([loadView(), loadMonth(), loadNextFree()]);
+
+/* ---------- topo e barra lateral ---------- */
+function renderTitle() {
+  $("viewDay").setAttribute("aria-pressed", String(state.view === "day"));
+  $("viewWeek").setAttribute("aria-pressed", String(state.view === "week"));
+  const [from, to] = range();
+  $("title").textContent = state.view === "week"
+    ? `Semana de ${fmt(from, { day: "numeric", month: "long" })} a ${fmt(to, { day: "numeric", month: "long" })}`
+    : `${cap(longDay(state.date))}${state.date === state.today ? " · hoje" : ""}`;
+}
+
+function renderStats() {
+  if (!days) return $("stats").replaceChildren(state.view === "week" ? "Carregando a semana…" : "Carregando o dia…");
+  const vis = visibleProfs(), list = vis.flatMap((p) => days[p.id]);
+  const total = list.reduce((n, d) => n + d.appts.length, 0), free = list.reduce((n, d) => n + d.free.length, 0);
+  const next = vis.map((p) => ({ p, slot: nextFree[p.id] })).filter((x) => x.slot).sort((a, b) => Date.parse(a.slot) - Date.parse(b.slot))[0];
+  $("stats").replaceChildren(el("b", {}, plural(total, "consulta", "consultas")), ` · ${plural(free, "vaga", "vagas")}${state.view === "week" ? " na semana" : ""}`,
+    ...(next ? [" · ", el("button", {
+      type: "button", className: "link", onclick: () => openBooking({ p: next.p, date: next.slot.slice(0, 10), slot: next.slot }),
+    }, `próximo livre ${next.slot.startsWith(state.today) ? "hoje" : shortDay(next.slot.slice(0, 10))} às ${hm(next.slot)} (${next.p.name})`)] : []));
+}
+
+function renderMinical() {
+  const first = `${state.month}-01`, offset = (weekday(first) + 6) % 7, vis = visibleProfs();
+  $("mcTitle").textContent = cap(fmt(first, { month: "long", year: "numeric" }));
+  $("minical").replaceChildren(
+    ...["seg", "ter", "qua", "qui", "sex", "sáb", "dom"].map((d) => el("span", { className: "dow", attrs: { "aria-hidden": "true" } }, d)),
+    ...Array.from({ length: 42 }, (_, i) => {
+      const date = addDays(first, i - offset), info = monthData[date];
+      const count = vis.reduce((n, p) => n + (info?.counts[p.id] ?? 0), 0);
+      const cls = ["day", date.slice(0, 7) !== state.month && "out", date === state.today && "today", date === state.date && "sel", info?.holiday && "holiday"].filter(Boolean).join(" ");
+      return el("button", {
+        type: "button", className: cls, onclick: () => go(date),
+        ariaLabel: `${longDay(date)}${info?.holiday ? `, ${info.holiday}` : ""}${count ? `, ${plural(count, "consulta", "consultas")}` : ""}`,
+        attrs: date === state.date ? { "aria-current": "date" } : {},
+      }, String(+date.slice(8)), count ? el("span", { className: "dots", attrs: { "aria-hidden": "true" } }, ...Array.from({ length: count >= 6 ? 3 : count >= 3 ? 2 : 1 }, () => el("i"))) : null);
+    }));
+}
+
+function renderProfs() {
+  $("profs").replaceChildren(...catalog.map((p) => el("div", { className: "prof-row" }, avatar(p),
+    el("span", { className: "grow" }, el("span", { className: "name" }, p.name), el("br"), el("span", { className: "spec" }, p.specialty)),
+    el("button", {
+      type: "button", className: "switch", onclick: () => toggleProf(p.id),
+      attrs: { "aria-pressed": String(state.visible.has(p.id)), "aria-label": `Mostrar coluna de ${p.name}` },
+    }))));
+}
+function toggleProf(id) {
+  if (state.visible.has(id) && state.visible.size === 1) return notify("info", "Pelo menos um profissional fica visível");
+  state.visible.has(id) ? state.visible.delete(id) : state.visible.add(id);
+  render();
+}
+
+/* ---------- visão Dia: linha do tempo proporcional ---------- */
+const PX = 1.5; // px por minuto
+const band = (top, height, title, desc, cls = "") =>
+  el("div", { className: `band ${cls}`, style: `top:${top + 3}px;height:${Math.max(height - 6, 20)}px` }, el("span", { className: "bt" }, title), desc ? el("span", { className: "bd" }, desc) : null);
+
+/** Horários livres consecutivos viram um só trecho clicável. */
+function gaps(p, free) {
+  const dur = refService(p).durationMinutes, out = [];
+  for (const slot of free) {
+    const start = toMin(hm(slot)), last = out.at(-1);
+    if (last && last.end === start) { last.end += dur; last.slots.push(slot); } else out.push({ start, end: start + dur, slots: [slot] });
+  }
+  return out;
+}
+
+function column(p, d, y, start, end) {
+  // shortcut: posições usam a hora local "HH:mm" (minutos do dia); num dia de troca de horário de verão os blocos podem sair deslocados. Fusos sem horário de verão (o do seed) não são afetados.
+  const nodes = [], full = end - start, s = d.sched, ref = refService(p);
+  for (let h = start; h < end; h += 60) nodes.push(el("div", { className: "hourline", style: `top:${y(h)}px` }), el("div", { className: "halfline", style: `top:${y(h + 30)}px` }));
+  if (s.closed) nodes.push(band(0, full * PX, s.closed.by === "clinic" ? `${s.closed.reason} — clínica fechada` : `${s.closed.reason} — ${p.name} indisponível`, "", "named"));
+  else if (s.period === "not_open") nodes.push(band(0, full * PX, "Agenda ainda não aberta", "Data além do horizonte de agendamento da clínica"));
+  else if (!s.hours.length) nodes.push(band(0, full * PX, "Fora do expediente", `${p.name} não atende neste dia`));
+  else {
+    let cursor = start;
+    for (const h of s.hours) {
+      if (toMin(h.start) > cursor) nodes.push(band(y(cursor), (toMin(h.start) - cursor) * PX, cursor === start ? "Fora do expediente" : "Intervalo", `${fmtMin(cursor)}–${h.start}`));
+      cursor = Math.max(cursor, toMin(h.end));
+    }
+    if (cursor < end) nodes.push(band(y(cursor), (end - cursor) * PX, "Fora do expediente", `Expediente encerrado às ${fmtMin(cursor)}`));
+    for (const b of s.breaks) nodes.push(band(y(toMin(b.start)), (toMin(b.end) - toMin(b.start)) * PX, b.reason, `${b.start}–${b.end}`, "named"));
+    for (const g of gaps(p, d.free)) {
+      const h = (g.end - g.start) * PX, range = `${fmtMin(g.start)}–${fmtMin(g.end)}`;
+      nodes.push(el("button", {
+        type: "button", className: "gap", style: `top:${y(g.start) + 2}px;height:${h - 4}px`,
+        ariaLabel: `Agendar com ${p.name}, livre ${range}, ${plural(g.slots.length, "vaga", "vagas")} de ${ref.name}`,
+        onclick: () => openBooking({ p, date: d.date, slot: g.slots[0] }),
+      }, el("span", { className: "plus", attrs: { "aria-hidden": "true" } }, "+"),
+      el("span", {}, `Livre — ${plural(g.slots.length, "vaga", "vagas")} de ${ref.name.toLowerCase()} (${ref.durationMinutes} min)`, h >= 44 ? el("small", {}, ` · ${range}`) : null)));
+    }
+  }
+  for (const a of d.appts) {
+    const top = y(toMin(hm(a.startsAt))), h = (toMin(hm(a.endsAt)) - toMin(hm(a.startsAt))) * PX, service = a.serviceName ?? "Atendimento padrão";
+    nodes.push(el("button", {
+      type: "button", className: "appt", style: `top:${top + 2}px;height:${h - 4}px;--c:${colorOf(p)}`,
+      ariaLabel: `${a.patientName}, ${service}, ${hm(a.startsAt)}–${hm(a.endsAt)}, ${p.name}. Ver detalhes`,
+      onclick: () => openDetail(a, p),
+    }, el("span", { className: "row1" }, el("span", { className: "time" }, `${hm(a.startsAt)}–${hm(a.endsAt)}`), el("span", { className: "patient" }, a.patientName)),
+    h >= 52 ? el("span", { className: "row2" }, service) : null));
+  }
+  return el("div", { className: "tl-col", style: `height:${full * PX}px` }, ...nodes);
+}
+
+function dayView() {
+  const vis = visibleProfs(), entries = vis.map((p) => ({ p, d: days[p.id][0] }));
+  // Régua: horas cheias cobrindo 08–18 e o expediente/consultas de quem está visível.
+  const times = entries.flatMap(({ d }) => [...d.sched.hours.flatMap((h) => [h.start, h.end]), ...d.appts.flatMap((a) => [hm(a.startsAt), hm(a.endsAt)])]).map(toMin);
+  const start = Math.floor(Math.min(8 * 60, ...times) / 60) * 60, end = Math.ceil(Math.max(18 * 60, ...times) / 60) * 60;
+  const y = (m) => (m - start) * PX, cols = `56px ${vis.map(() => "minmax(0,1fr)").join(" ")}`;
+  const zone = vis[0].clinic.timezone, now = toMin(clockIn(zone, new Date()));
+  return el("div", { className: "card timeline-card" },
+    el("div", { className: "mobile-profs" }, el("div", { className: "seg", role: "group", ariaLabel: "Profissional" },
+      ...catalog.map((p) => el("button", { type: "button", attrs: { "aria-pressed": String(p.id === state.mobileProf) }, onclick: () => { state.mobileProf = p.id; render(); } }, p.name)))),
+    entries.some(({ d }) => d.sched.period === "past") ? el("p", { className: "notice" }, "Período no passado: as consultas ficam visíveis, mas não há novas marcações.") : null,
+    el("div", { className: "tl-head", style: `grid-template-columns:${cols}` }, el("div", { className: "gutter-cell" }),
+      ...entries.map(({ p, d }) => el("div", { className: "tl-prof" }, avatar(p),
+        el("span", {}, el("span", { className: "name" }, p.name), el("br"), el("span", { className: "spec" }, p.specialty)),
+        el("span", { className: "count" }, el("b", {}, String(d.appts.length)), ` ${d.appts.length === 1 ? "consulta" : "consultas"}`, el("br"), `${plural(d.free.length, "vaga", "vagas")} de ${refService(p).name.toLowerCase()}`)))),
+    el("div", { className: "tl-body", style: `grid-template-columns:${cols}` },
+      el("div", { className: "tl-gutter", style: `height:${(end - start) * PX}px`, attrs: { "aria-hidden": "true" } },
+        ...Array.from({ length: (end - start) / 60 + 1 }, (_, i) => el("span", { style: `top:${y(start + i * 60)}px` }, fmtMin(start + i * 60)))),
+      ...entries.map(({ p, d }) => column(p, d, y, start, end)),
+      state.date === state.today && now >= start && now <= end
+        ? el("div", { className: "nowline", style: `top:${y(now)}px;left:56px`, attrs: { "aria-hidden": "true" } }, el("span", { className: "tag" }, `agora ${fmtMin(now)}`)) : null));
+}
+
+/* ---------- visão Semana ---------- */
+function weekView() {
+  const vis = visibleProfs(), [monday] = range();
+  return el("div", { className: "week-grid" }, ...Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(monday, i), per = vis.map((p) => ({ p, d: days[p.id][i] }));
+    const appts = per.flatMap(({ p, d }) => d.appts.map((a) => ({ a, p }))).sort((x, z) => Date.parse(x.a.startsAt) - Date.parse(z.a.startsAt));
+    const free = per.reduce((n, { d }) => n + d.free.length, 0);
+    const holiday = per.find(({ d }) => d.sched.closed?.by === "clinic")?.d.sched.closed.reason;
+    const status = holiday ? el("span", { className: "closed" }, `${holiday} — clínica fechada`)
+      : per.every(({ d }) => d.sched.period === "not_open") ? el("span", { className: "closed dim" }, "Agenda ainda não aberta")
+      : per.every(({ d }) => d.sched.closed || !d.sched.hours.length) ? el("span", { className: "closed dim" }, "Sem expediente")
+      : per.every(({ d }) => d.sched.period === "past") ? el("span", { className: "closed dim" }, "Período no passado") : null;
+    return el("button", {
+      type: "button", className: `week-day${date === state.today ? " today" : ""}${date === state.date ? " sel" : ""}`,
+      ariaLabel: `Abrir ${longDay(date)}: ${plural(appts.length, "consulta", "consultas")}, ${plural(free, "vaga", "vagas")}`,
+      onclick: () => { state.view = "day"; go(date); },
+    }, el("span", { className: "dow" }, fmt(date, { weekday: "long" })), el("span", { className: "dnum num" }, String(+date.slice(8))),
+    status ?? el("span", { className: "wstat" }, el("b", {}, plural(appts.length, "consulta", "consultas")), ` · ${plural(free, "vaga", "vagas")}`),
+    appts.length ? el("span", { className: "mini" },
+      ...appts.slice(0, 4).map(({ a, p }) => el("span", {}, el("i", { style: `background:${colorOf(p)}` }), el("span", { className: "num" }, hm(a.startsAt)), ` ${a.patientName}`)),
+      appts.length > 4 ? el("span", {}, `+ ${appts.length - 4} outras`) : null) : null);
+  }));
+}
+
+function render() {
+  renderTitle();
+  renderStats();
+  renderProfs();
+  renderMinical();
+  $("main").replaceChildren(!days ? el("div", { className: "card empty-state" }, el("p", {}, "Carregando a agenda…")) : state.view === "week" ? weekView() : dayView());
+}
+
+function go(date) {
+  state.date = date;
+  if (date.slice(0, 7) !== state.month) { state.month = date.slice(0, 7); loadMonth(); }
+  return loadView();
+}
+
+/* ---------- drawers ---------- */
+let opener = null;
+const anyOpen = () => !$("bookDrawer").hidden || !$("detailDrawer").hidden;
+function openDrawer(id) {
+  opener = document.activeElement;
+  $("app").inert = true; // o resto da página fica fora do foco e do leitor de tela
+  $("scrim").classList.add("open");
+  $(id).hidden = false;
+  requestAnimationFrame(() => $(id).classList.add("open"));
+}
+/** Fecha os drawers: a seleção e o nome digitado saem juntos, para nada vazar para a próxima marcação. */
+function closeDrawers() {
+  for (const id of ["bookDrawer", "detailDrawer"]) { $(id).classList.remove("open"); $(id).hidden = true; }
+  $("scrim").classList.remove("open");
+  $("app").inert = false;
+  bk = detail = null;
+  $("patient").value = "";
+  clearBookErrors();
+  (opener?.isConnected ? opener : $("btnNew")).focus();
+}
+document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = closeDrawers));
+$("scrim").onclick = closeDrawers;
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && anyOpen()) closeDrawers(); });
+
+/** Trava os botões durante a ação, para um clique duplo não virar duas chamadas. */
+async function busy(action) {
+  let focus;
+  const controls = [...document.querySelectorAll("button, select, input")].filter((b) => !b.disabled);
+  controls.forEach((b) => (b.disabled = true));
+  try { focus = await action(); } finally { controls.forEach((b) => (b.disabled = false)); }
+  if (bk) $("bkConfirm").disabled = !bk.slot;
+  focus?.(); // só depois de destravar: campo desabilitado não recebe foco
+}
+
+/* ---------- drawer Nova consulta ---------- */
+let bk = null; // { profId, serviceId, date, slot, slots, notice, loadError }
+let bookSeq = 0;
+const bkProf = () => prof(bk.profId);
+
+function openBooking({ p = visibleProfs()[0], date = state.date, slot = null } = {}) {
+  bk = { profId: p.id, serviceId: refService(p).id, date: date < state.today ? state.today : date, slot, slots: null, notice: "", loadError: "" };
+  clearBookErrors();
+  $("patient").value = "";
+  openDrawer("bookDrawer");
+  renderBooking();
+  loadBookingSlots();
+  $("patient").focus();
+}
+
+async function loadBookingSlots() {
+  const seq = ++bookSeq, p = bkProf();
+  bk.slots = null;
+  renderBooking();
+  const res = await query(p, "availability", bk.date, addDays(bk.date, 6), serviceParam(bk.serviceId));
+  if (seq !== bookSeq || !bk) return;
+  bk.loadError = res.ok ? "" : res.reason;
+  bk.slots = res.ok ? res.json.days.filter((d) => d.slots.length).slice(0, 3) : [];
+  if (bk.slot && !bk.slots.some((d) => d.slots.includes(bk.slot))) {
+    bk.notice = `${when(bk.slot)} não está livre para este serviço. Escolha outro horário.`;
+    bk.slot = null;
+  }
+  renderBooking();
+}
+
+function renderBooking() {
+  const p = bkProf();
+  $("bkProf").value = p.id;
+  $("bkServices").replaceChildren(...services(p).map((s) => el("button", {
+    type: "button", className: "option", attrs: { "aria-pressed": String(s.id === bk.serviceId) },
+    onclick: () => { bk.serviceId = s.id; bk.notice = ""; clearBookErrors(); loadBookingSlots(); },
+  }, el("span", { className: "grow" }, el("span", { className: "t" }, s.name), el("br"), el("span", { className: "d" }, `${s.durationMinutes} min`)),
+  el("span", { className: "check", attrs: { "aria-hidden": "true" } }, "✓"))));
+  Object.assign($("bkNotice"), { hidden: !bk.notice, textContent: bk.notice });
+  const from = bk.date.split("-").reverse().join("/");
+  $("bkSlots").replaceChildren(...(bk.slots === null ? [el("p", { className: "hint" }, "Buscando horários livres…")]
+    : bk.loadError ? [el("p", { className: "error" }, bk.loadError)]
+    : !bk.slots.length ? [el("p", { className: "hint" }, `Sem horários livres de ${from} a ${addDays(bk.date, 6).split("-").reverse().join("/")}.`), moreButton(addDays(bk.date, 7))]
+    : [...bk.slots.flatMap((d) => [
+        el("p", { className: "slot-day" }, longDay(d.date)),
+        el("div", { className: "chips" }, ...d.slots.map((s) => el("button", {
+          type: "button", className: "chip num", attrs: { "aria-pressed": String(s === bk.slot) },
+          ariaLabel: `${longDay(d.date)}, ${hm(s)}–${endOf(p, s, bk.serviceId)}`,
+          onclick: () => { bk.slot = s; bk.notice = ""; clearBookErrors(); renderBooking(); },
+        }, hm(s)))),
+      ]), moreButton(addDays(bk.slots.at(-1).date, 1))]));
+  const service = services(p).find((s) => s.id === bk.serviceId);
+  $("bkSummary").replaceChildren(...[
+    ["Profissional", p.name], ["Serviço", `${service.name} · ${service.durationMinutes} min`],
+    ["Data", bk.slot ? cap(longDay(bk.slot.slice(0, 10))) : "Escolha um horário"],
+    ["Horário", bk.slot ? `${hm(bk.slot)}–${endOf(p, bk.slot, bk.serviceId)}` : "—"],
+  ].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))));
+  $("bkConfirm").disabled = !bk.slot;
+}
+const moreButton = (date) => el("button", { type: "button", className: "link", style: "margin-top:10px", onclick: () => { bk.date = date; loadBookingSlots(); } }, "Ver horários mais adiante ›");
+
+function clearBookErrors() {
   $("patient").removeAttribute("aria-invalid");
-  $("patient-error").textContent = $("slot-error").textContent = "";
-  $("suggest").hidden = true;
+  $("patient-error").textContent = $("bkError").textContent = "";
+  $("bkSuggest").hidden = true;
 }
 /** Nome do paciente recusado: mensagem junto ao campo e foco nele. `false` se a recusa não é do nome. */
 function showPatientError(res) {
-  const part = res.json.reason?.split("; ").find((p) => p.startsWith("patientName:"));
+  const part = res.json.reason?.split("; ").find((x) => x.startsWith("patientName:"));
   if (!part) return false;
   $("patient").setAttribute("aria-invalid", "true");
   $("patient-error").textContent = humanize(part);
@@ -226,290 +715,125 @@ function showPatientError(res) {
   return true;
 }
 
-/* ---------- linha do tempo ---------- */
+const send = (p, slot) => api("POST", "/appointments", { professionalId: p.id, patientName: $("patient").value, startsAt: slot, ...(bk.serviceId && { serviceId: bk.serviceId }) });
 
-/** Livres consecutivos (fim de um = início do outro) viram um só trecho. */
-function groups(free) {
-  const out = [];
-  for (const slot of free) {
-    const last = out.at(-1), start = hm(slot), end = endOf(slot);
-    if (last && last.end === start) { last.slots.push(slot); last.end = end; } else out.push({ start, end, slots: [slot] });
-  }
-  return out;
-}
-
-const timeCell = (start, end) => el("span", { className: "time" }, `${start}–${end}`);
-const band = (kind, start, end, label) => ({ start, end, node: el("li", { className: `row ${kind}` }, timeCell(start, end), el("p", {}, label)) });
-
-function apptRow(a) {
-  const open = confirming === a.id, label = `${a.patientName} às ${hm(a.startsAt)}`;
-  return el("li", { className: "row appt" }, timeCell(hm(a.startsAt), hm(a.endsAt)),
-    el("div", {}, el("strong", {}, a.patientName), el("p", { className: "hint" }, a.serviceName ?? "Atendimento padrão")),
-    el("button", { type: "button", className: "rv", id: `cancel-${a.id}`, hidden: open, ariaLabel: `Cancelar consulta de ${label}`, onclick: () => askCancel(a.id, "keep") }, "Cancelar"),
-    ...(open ? [el("div", { className: "ask", role: "group", ariaLabel: "Confirmar cancelamento" },
-      el("p", {}, `Cancelar a consulta de ${label}?`),
-      el("button", { type: "button", className: "danger", onclick: () => cancel(a) }, "Confirmar cancelamento"),
-      el("button", { type: "button", id: "keep", onclick: () => askCancel(null, `cancel-${a.id}`) }, "Voltar"))] : []));
-}
-
-function freeRow(g) {
-  return el("li", { className: "row free" }, timeCell(g.start, g.end),
-    el("div", {}, el("p", {}, `Livre · ${plural(g.slots.length, "vaga", "vagas")}`),
-      el("div", { className: "slots" }, ...g.slots.map((slot) => {
-        const range = `${hm(slot)}–${endOf(slot)}`;
-        const b = el("button", { type: "button", className: "rv", value: slot, ariaLabel: `Escolher ${range}`, onclick: () => select(slot) }, range);
-        b.setAttribute("aria-pressed", String(slot === selected));
-        return b;
-      }))));
-}
-
-function rows() {
-  const p = professional(), { free, appts, sched } = data;
-  const items = appts.map((a) => ({ start: hm(a.startsAt), end: hm(a.endsAt), node: apptRow(a) }));
-  if (!sched.closed && !sched.period) {
-    sched.hours.forEach((h, i) => {
-      const next = sched.hours[i + 1];
-      if (next && h.end < next.start) items.push(band("off", h.end, next.start, `Fora do expediente de ${p.name}`));
-    });
-    for (const b of sched.breaks) items.push(band("pause", b.start, b.end, b.reason));
-    for (const g of groups(free)) items.push({ start: g.start, end: g.end, node: freeRow(g) });
-    // Trecho do expediente que nada cobre (antecedência mínima, sobra menor que a duração do serviço…): nunca aparece como livre.
-    // shortcut: compara horas locais "HH:mm"; num dia de troca de horário de verão o trecho pode sair deslocado. Fusos sem horário de verão (o do seed) não são afetados.
-    const covered = [...items].sort((a, b) => a.start.localeCompare(b.start));
-    for (const h of sched.hours) {
-      let cursor = h.start;
-      for (const c of covered) {
-        if (c.end <= cursor || c.start >= h.end) continue;
-        if (c.start > cursor) items.push(band("na", cursor, c.start, "Indisponível para marcação"));
-        if (c.end > cursor) cursor = c.end;
-      }
-      if (cursor < h.end) items.push(band("na", cursor, h.end, "Indisponível para marcação"));
-    }
-  }
-  return items.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end)).map((i) => i.node);
-}
-
-function dayState() {
-  const p = professional(), { free, appts, sched } = data;
-  if (sched.closed) return sched.closed.by === "clinic" ? `Clínica fechada (${sched.closed.reason})` : `${p.name} indisponível (${sched.closed.reason})`;
-  if (sched.period === "past") return "Período no passado";
-  if (sched.period === "not_open") return "Agenda ainda não aberta para esta data";
-  if (!sched.hours.length) return `Fora do expediente de ${p.name}`;
-  if (free.length) return "";
-  if (day === today) return "Sem vagas restantes hoje";
-  return appts.length ? "Dia lotado" : "Sem vagas para este serviço neste dia";
-}
-
-function renderDay() {
-  $("day").textContent = `${longDate(day)} de ${day.slice(0, 4)}${day === today ? " · hoje" : ""}`;
-  if (!data) return;
-  const { free, appts } = data;
-  $("count").textContent = `${plural(appts.length, "consulta", "consultas")} · ${plural(free.length, "vaga", "vagas")}`;
-  const state = dayState();
-  $("state").hidden = !state;
-  $("state").textContent = state;
-  $("timeline").replaceChildren(...rows());
-  roving();
-}
-
-/* Teclado: um só item da linha do tempo na ordem do Tab; as setas andam entre eles. */
-const rvItems = () => [...$("timeline").querySelectorAll(".rv:not([hidden])")];
-function roving(current) {
-  const items = rvItems();
-  current ??= items.find((b) => b.value === selected) ?? items[0];
-  items.forEach((b) => (b.tabIndex = b === current ? 0 : -1));
-}
-$("timeline").onkeydown = (e) => {
-  const items = rvItems(), i = items.indexOf(document.activeElement);
-  const to = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: items.length - 1 }[e.key];
-  if (i < 0 || to === undefined) return;
-  e.preventDefault();
-  const target = items[Math.max(0, Math.min(items.length - 1, to))];
-  roving(target);
-  target.focus();
-};
-const focusTimeline = () => ($("timeline").querySelector('.rv[tabindex="0"]') ?? $("prev")).focus();
-
-async function loadDay() {
-  const seq = ++loadSeq, p = professional(), serviceId = $("service").value;
-  const range = `from=${day}&to=${day}`;
-  data = null; // nada do dia anterior fica na tela enquanto este carrega
-  renderDay();
-  $("count").textContent = "Carregando…";
-  $("state").hidden = true;
-  $("timeline").replaceChildren();
-  const [avail, appts, sched] = await Promise.all([
-    api("GET", `/professionals/${p.id}/availability?${range}${serviceId ? `&serviceId=${serviceId}` : ""}`),
-    api("GET", `/professionals/${p.id}/appointments?${range}`),
-    api("GET", `/professionals/${p.id}/schedule?${range}`),
-  ]);
-  if (seq !== loadSeq) return; // o dia ou o filtro mudou enquanto esta resposta vinha
-  const failed = [avail, appts, sched].find((r) => !r.ok);
-  if (failed) {
-    data = null;
-    $("count").textContent = "";
-    $("timeline").replaceChildren();
-    Object.assign($("state"), { hidden: false, textContent: failed.reason });
-    return notifyRefusal(failed);
-  }
-  data = { free: avail.json.days[0].slots, duration: avail.json.durationMinutes, appts: appts.json, sched: sched.json.days[0] };
-  renderDay();
-}
-
-async function loadNextFree() {
-  const seq = ++nextSeq, p = professional(), serviceId = $("service").value;
-  const res = await api("GET", `/professionals/${p.id}/availability?from=${today}&to=${addDays(today, 30)}${serviceId ? `&serviceId=${serviceId}` : ""}`);
-  if (seq !== nextSeq) return;
-  nextFree = res.ok ? res.json.days.flatMap((d) => d.slots)[0] ?? null : null;
-  $("nextfree").hidden = !nextFree;
-  if (nextFree) $("nextfree").textContent = `Próximo horário: ${longDate(nextFree.slice(0, 10)).split(",")[0]}, ${when(nextFree)}`;
-}
-const refresh = () => Promise.all([loadDay(), loadNextFree()]);
-
-/* ---------- seleção e painel ---------- */
-
-function renderPanel() {
-  $("book").hidden = !selected;
-  $("idle").hidden = !!selected;
-  if (!selected) return;
-  const date = selected.slice(0, 10);
-  $("summary").replaceChildren(...[
-    ["Profissional", professional().name], ["Serviço", serviceLabel()],
-    ["Data", `${longDate(date)} de ${date.slice(0, 4)}`], ["Horário", `${hm(selected)}–${endOf(selected)}`],
-  ].flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
-}
-const markSelected = () => {
-  $("timeline").querySelectorAll(".slots button").forEach((b) => b.setAttribute("aria-pressed", String(b.value === selected)));
-  roving();
-};
-
-function select(slot) {
-  selected = slot;
-  clearErrors();
-  $("toast").replaceChildren();
-  renderPanel();
-  markSelected();
-  $("panel").scrollIntoView({ block: "nearest" });
-  $("patient").focus({ preventScroll: true });
-}
-/** Fecha o painel: a seleção e o nome digitado saem juntos, para nada vazar para a próxima marcação. */
-function closePanel() {
-  selected = null;
-  $("patient").value = "";
-  clearErrors();
-  renderPanel();
-  markSelected();
-}
-async function goTo(slot) {
-  if (slot.slice(0, 10) !== day) { day = slot.slice(0, 10); closePanel(); await loadDay(); }
-  select(slot);
-}
-/** Trocar profissional, serviço ou dia sempre limpa a seleção: o painel nunca mostra um horário de outro filtro. */
-const change = (newDay = day) => { day = newDay; confirming = null; closePanel(); $("toast").replaceChildren(); return loadDay(); };
-
-/* ---------- ações ---------- */
-
-/** Trava os botões durante a ação, para um clique duplo não virar duas chamadas. */
-async function busy(action) {
-  let focus;
-  const controls = [...document.querySelectorAll("main button, main select, main input")].filter((b) => !b.disabled);
-  controls.forEach((b) => (b.disabled = true));
-  try { focus = await action(); } finally { controls.forEach((b) => (b.disabled = false)); }
-  focus?.(); // só depois de destravar: campo desabilitado não recebe foco
-}
-
-const send = (startsAt) => {
-  const serviceId = $("service").value;
-  return api("POST", "/appointments", { professionalId: professional().id, patientName: $("patient").value, startsAt, ...(serviceId && { serviceId }) });
-};
-
-const book = () => busy(async () => {
-  clearErrors();
-  const slot = selected;
-  const res = await send(slot);
-  if (res.status === 400) return () => showPatientError(res) || notifyRefusal(res);
+const confirmBooking = () => busy(async () => {
+  clearBookErrors();
+  const p = bkProf(), slot = bk.slot;
+  const res = await send(p, slot);
+  if (res.status === 400) return () => showPatientError(res) || ($("bkError").textContent = res.reason);
   if (res.ok) {
-    notify("ok", TITLES[201], `${res.json.patientName}, ${when(res.json.startsAt)}`);
-    closePanel();
-    await refresh();
-    return focusTimeline;
+    closeDrawers();
+    notify("ok", "Consulta confirmada", `${res.json.patientName} · ${when(res.json.startsAt)} · ${p.name}`);
+    state.view = "day";
+    await Promise.all([go(slot.slice(0, 10)), loadMonth(), loadNextFree()]);
+    return;
   }
   notifyRefusal(res);
-  await refresh();
-  $("slot-error").textContent = `${hm(slot)}: ${res.reason}`;
-  // Sugestão: próximo livre do mesmo profissional e serviço, no dia ou adiante.
-  const next = res.status === 409 && ([...(data?.free ?? []), nextFree].find((s) => s && s > slot));
-  if (next) Object.assign($("suggest"), { hidden: false, textContent: `Usar o próximo livre: ${when(next)}`, onclick: () => goTo(next) });
-  markSelected();
-  return () => ($("suggest").hidden ? $("back") : $("suggest")).focus();
+  $("bkError").textContent = `${hm(slot)}: ${res.reason}`;
+  bk.slot = null; // o horário recusado não fica marcado como se valesse
+  await Promise.all([loadBookingSlots(), loadView(), loadNextFree()]);
+  if (!bk) return;
+  // Sugestão: o próximo livre do mesmo profissional e serviço depois do horário recusado.
+  const next = res.status === 409 && bk.slots?.flatMap((d) => d.slots).find((s) => Date.parse(s) > Date.parse(slot));
+  if (next) Object.assign($("bkSuggest"), { hidden: false, textContent: `Usar o próximo livre: ${when(next)}`, onclick: () => { bk.slot = next; clearBookErrors(); renderBooking(); $("patient").focus(); } });
+  return () => ($("bkSuggest").hidden ? $("bkSlots").querySelector(".chip") ?? $("patient") : $("bkSuggest")).focus();
 });
 
 const race = () => busy(async () => {
-  clearErrors();
-  const results = await Promise.all([send(selected), send(selected)]);
+  clearBookErrors();
+  const p = bkProf(), slot = bk.slot;
+  const results = await Promise.all([send(p, slot), send(p, slot)]);
   if (results[0].status === 400) return () => showPatientError(results[0]) || notifyRefusal(results[0]);
   const accepted = results.filter((r) => r.ok).length;
+  if (accepted) closeDrawers();
   notify(accepted === 1 ? "ok" : accepted ? "err" : "warn",
     accepted === 1 ? "Só uma das duas tentativas conseguiu o horário" : accepted ? "Erro: o horário foi marcado duas vezes" : "Nenhuma das duas tentativas conseguiu o horário",
     ...results.map((r, i) => `Tentativa ${i + 1}: ${r.ok ? "consulta confirmada." : `recusada — ${r.reason[0].toLowerCase()}${r.reason.slice(1)}`}`));
-  if (accepted) closePanel();
-  await refresh();
-  return focusTimeline;
+  await refreshAll();
 });
 
-/** Abre (ou fecha, com `null`) a confirmação de cancelamento e devolve o foco, pois a linha do tempo é redesenhada. */
-function askCancel(id, focusId) {
-  confirming = id;
-  $("toast").replaceChildren(); // um aviso antigo cobriria a pergunta
-  renderDay();
-  $(focusId)?.focus();
-}
-
-const cancel = (a) => busy(async () => {
-  const res = await api("DELETE", `/appointments/${a.id}`);
-  if (!res.ok) { notifyRefusal(res); return focusTimeline; }
-  confirming = null;
-  notify("info", "Consulta cancelada", `${when(a.startsAt)} foi liberado.`);
-  await refresh();
-  return focusTimeline;
-});
-
-/* ---------- filtros e navegação ---------- */
-
-function renderProfessional() {
-  const p = professional();
-  $("clinic").textContent = p.clinic.name;
-  $("rules").textContent = `${p.specialty} · marcar com ${hours(p.clinic.minAdvanceMinutes)} de antecedência mínima · agenda aberta até ${months(p.clinic.horizonDays)} à frente · ${zoneName(p.clinic.timezone)}`;
-  $("service").replaceChildren(...(p.services.length
-    ? p.services.map((s) => el("option", { value: s.id }, `${s.name} · ${s.durationMinutes} min`))
-    : [el("option", { value: "" }, `Atendimento · ${p.defaultDurationMinutes} min`)]));
-}
-
-$("professional").onchange = () => { renderProfessional(); change(); loadNextFree(); };
-$("service").onchange = () => { change(); loadNextFree(); };
-$("prev").onclick = () => change(addDays(day, -1));
-$("next").onclick = () => change(addDays(day, 1));
-$("today").onclick = () => change(today);
-$("nextfree").onclick = () => goTo(nextFree);
-$("book").onsubmit = (e) => { e.preventDefault(); book(); };
+$("bookForm").onsubmit = (e) => { e.preventDefault(); if (bk?.slot) confirmBooking(); };
+$("bkProf").onchange = () => {
+  const p = prof($("bkProf").value);
+  Object.assign(bk, { profId: p.id, serviceId: refService(p).id, slot: null, notice: "" });
+  clearBookErrors();
+  loadBookingSlots();
+};
 $("patient").oninput = () => { $("patient").removeAttribute("aria-invalid"); $("patient-error").textContent = ""; };
-$("back").onclick = () => { const slot = selected; closePanel(); ($("timeline").querySelector(`.slots button[value="${slot}"]`) ?? $("prev")).focus(); };
-$("race").onclick = race;
-$("demo").hidden = new URLSearchParams(location.search).get("demo") !== "1"; // modo demonstração: /?demo=1
+$("race").onclick = () => { if (bk?.slot) race(); };
+$("race").hidden = new URLSearchParams(location.search).get("demo") !== "1"; // modo demonstração: /?demo=1
+
+/* ---------- drawer Detalhe da consulta ---------- */
+let detail = null; // { a, p, confirming }
+function openDetail(a, p) {
+  detail = { a, p, confirming: false };
+  openDrawer("detailDrawer");
+  renderDetail();
+  $("askCancel").focus();
+}
+function renderDetail() {
+  const { a, p, confirming } = detail, date = a.startsAt.slice(0, 10);
+  const minutes = (Date.parse(a.endsAt) - Date.parse(a.startsAt)) / 60_000;
+  $("detailSub").textContent = `${cap(longDay(date))} · ${hm(a.startsAt)}–${hm(a.endsAt)}`;
+  $("detailBody").replaceChildren(
+    el("div", { className: "detail-hero" }, avatar(p, initials(a.patientName)),
+      el("div", {}, el("div", { className: "name" }, a.patientName), el("div", { className: "meta" }, `Consulta marcada com ${p.name}`))),
+    el("dl", { className: "summary-box" }, ...[
+      ["Data", `${cap(longDay(date))} de ${date.slice(0, 4)}`], ["Horário", `${hm(a.startsAt)}–${hm(a.endsAt)}`],
+      ["Serviço", `${a.serviceName ?? "Atendimento padrão"} · ${minutes} min`], ["Profissional", p.name], ["Situação", "Confirmada"],
+    ].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v)))),
+    confirming
+      ? el("div", { className: "notice danger", role: "group", ariaLabel: "Confirmar cancelamento" },
+        el("p", {}, `Cancelar a consulta de ${a.patientName} em ${when(a.startsAt)}? O horário volta a ficar livre.`),
+        el("div", { className: "two-col" },
+          el("button", { type: "button", className: "btn btn-ghost", id: "keep", onclick: () => { detail.confirming = false; renderDetail(); $("askCancel").focus(); } }, "Manter consulta"),
+          el("button", { type: "button", className: "btn btn-danger", onclick: cancel }, "Confirmar cancelamento")))
+      : el("button", { type: "button", className: "btn btn-ghost danger-text", id: "askCancel", onclick: () => { detail.confirming = true; renderDetail(); $("keep").focus(); } }, "Cancelar consulta"));
+}
+const cancel = () => busy(async () => {
+  const { a } = detail;
+  const res = await api("DELETE", `/appointments/${a.id}`);
+  if (!res.ok) return notifyRefusal(res);
+  closeDrawers();
+  notify("info", "Consulta cancelada", `${when(a.startsAt)} foi liberado.`);
+  await refreshAll();
+});
+
+/* ---------- navegação ---------- */
+const step = (dir) => go(addDays(state.date, dir * (state.view === "week" ? 7 : 1)));
+$("prev").onclick = () => step(-1);
+$("next").onclick = () => step(1);
+$("today").onclick = () => go(state.today);
+$("viewDay").onclick = () => { state.view = "day"; loadView(); };
+$("viewWeek").onclick = () => { state.view = "week"; loadView(); };
+$("mcPrev").onclick = () => { state.month = addDays(`${state.month}-01`, -1).slice(0, 7); loadMonth(); renderMinical(); };
+$("mcNext").onclick = () => { state.month = addDays(`${state.month}-01`, 32).slice(0, 7); loadMonth(); renderMinical(); };
+$("btnNew").onclick = () => openBooking();
+mobile.addEventListener("change", () => days && render());
 
 (async () => {
   const res = await api("GET", "/professionals");
   if (!res.ok || !res.json.length) {
-    $("day").textContent = res.ok ? "Nenhum profissional disponível no momento." : res.reason;
-    document.querySelectorAll("main button, main select").forEach((b) => (b.disabled = true));
+    $("title").textContent = res.ok ? "Nenhum profissional disponível no momento." : res.reason;
+    document.querySelectorAll("button").forEach((b) => (b.disabled = true));
     return;
   }
   catalog = res.json;
-  $("professional").replaceChildren(...catalog.map((p) => el("option", { value: p.id }, p.name)));
-  renderProfessional();
+  const clinic = catalog[0].clinic;
+  $("clinic").textContent = clinic.name;
+  $("rules").replaceChildren(...[
+    `Marcar com ${hours(clinic.minAdvanceMinutes)} de antecedência mínima`,
+    `Agenda aberta até ${months(clinic.horizonDays)} à frente`,
+    `Horários no ${new Intl.DateTimeFormat("pt-BR", { timeZone: clinic.timezone, timeZoneName: "longGeneric" }).formatToParts(new Date()).find((x) => x.type === "timeZoneName").value}`,
+  ].map((t) => el("li", {}, t)));
+  $("bkProf").replaceChildren(...catalog.map((p) => el("option", { value: p.id }, p.name)));
+  state.visible = new Set(catalog.map((p) => p.id));
+  state.mobileProf = catalog[0].id;
   // "Hoje" no fuso da clínica (en-CA formata como YYYY-MM-DD).
-  today = day = new Intl.DateTimeFormat("en-CA", { timeZone: professional().clinic.timezone }).format(new Date());
-  await refresh();
+  state.today = state.date = new Intl.DateTimeFormat("en-CA", { timeZone: clinic.timezone }).format(new Date());
+  state.month = state.today.slice(0, 7);
+  await refreshAll();
 })();
 }
 </script>
