@@ -23,6 +23,7 @@ main{flex:1;display:grid;grid-template-columns:clamp(300px,24vw,400px) minmax(0,
 form{display:grid;gap:14px;margin-top:14px}
 label{display:grid;gap:5px;font-size:14px;font-weight:600}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.actions{display:grid;grid-template-columns:auto 1fr;gap:12px}
 input,select,button{font:inherit;min-height:44px;border-radius:7px;border:1px solid #8fa2ab;background:#fff;color:inherit;padding:8px 11px;width:100%}
 input,select{font-weight:400}
 button{cursor:pointer;font-weight:600;border-color:var(--teal);color:var(--teal)}
@@ -42,7 +43,8 @@ dt{color:var(--mute)}dd{margin:0;text-align:right}
 .day h3::first-letter{text-transform:uppercase}
 .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}
 .slots button{padding:6px;font-variant-numeric:tabular-nums;border-color:#a9c8ca;background:#fff}
-.slots button:hover,.slots button[aria-pressed=true]{background:var(--teal);color:#fff}
+.slots button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+.slots button[aria-pressed=true]::before{content:"✓";margin-right:3px}
 .slots button.taken{background:#e6eaec;border-color:#c3ced3;color:#5a6b74;font-weight:400;text-decoration:line-through;opacity:1;cursor:not-allowed}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}
 .legend li::before{content:"";display:inline-block;width:16px;height:16px;margin-right:7px;vertical-align:-3px;border-radius:4px;border:1px solid #a9c8ca;background:#fff}
@@ -108,7 +110,10 @@ button.danger:hover{background:#7f1a14}
           <label>Paciente (nome fictício)<input id="patient" placeholder="Ex.: Maria Silva (fictício)" autocomplete="off" aria-describedby="patient-error"></label>
           <p class="error" id="patient-error"></p>
         </div>
-        <button class="main">Confirmar agendamento</button>
+        <div class="actions">
+          <button type="button" id="back">Voltar</button>
+          <button class="main">Confirmar agendamento</button>
+        </div>
         <button type="button" id="race">Simular disputa de horário</button>
         <p class="hint">Simula duas pessoas marcando esse horário ao mesmo tempo. Só uma consegue.</p>
       </form>
@@ -216,7 +221,7 @@ const serviceLabel = () => $("service").selectedOptions[0]?.textContent ?? "";
 function renderSummary() {
   const starts = $("starts").value;
   $("summary").replaceChildren(...[
-    ["Profissional", professional().name], ["Serviço", serviceLabel()],
+    ["Paciente", $("patient").value.trim() || "Informe abaixo"], ["Profissional", professional().name], ["Serviço", serviceLabel()],
     ["Data", starts ? `${longDate(starts.slice(0, 10))} de ${starts.slice(0, 4)}` : "Escolha na grade"], ["Horário", starts ? starts.slice(11, 16) : "—"],
   ].flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
   document.querySelectorAll(".slots button:not(.taken)").forEach((b) => b.setAttribute("aria-pressed", b.value === starts));
@@ -362,7 +367,8 @@ $("professional").onchange = () => { renderProfessional(); filter(); };
 $("service").onchange = $("from").onchange = $("to").onchange = filter;
 $("book").onsubmit = (e) => { e.preventDefault(); book(); };
 $("starts").oninput = () => { clearErrors(); renderSummary(); };
-$("patient").oninput = clearErrors;
+$("patient").oninput = () => { clearErrors(); renderSummary(); };
+$("back").onclick = () => { $("starts").value = ""; clearErrors(); renderSummary(); focusGrid(); };
 $("race").onclick = race;
 
 (async () => {
