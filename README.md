@@ -31,7 +31,7 @@ bun run db:seed -- --relative   # dados fictícios com datas a partir de hoje (r
 bun run start           # interface e API em http://localhost:3000 (ou `bun run dev`, com watch)
 ```
 
-Abra **http://localhost:3000** para usar a interface web: escolher profissional, serviço e período, ver horários livres, ocupados e dias bloqueados, marcar e cancelar (sempre com confirmação) e simular a disputa de um horário (duas marcações simultâneas). Os avisos traduzem os motivos da API para linguagem de usuário; os códigos e o JSON estão nos exemplos da seção 5. É um HTML único (`src/http/ui.html`), sem build, que só consome a API; nenhuma regra de agenda é repetida nele. Os seletores vêm de `GET /professionals`, que lista os profissionais com a clínica e os serviços de cada um.
+Abra **http://localhost:3000** para usar a interface web: escolher profissional, serviço e período, ver horários livres, ocupados e dias bloqueados (com legenda livre / selecionado / ocupado / fechado), marcar e cancelar. Clicar num horário só o seleciona e mostra o resumo; a consulta é criada em "Confirmar agendamento", e cancelar também pede confirmação. Erros aparecem junto ao campo e, se o horário acabou de ser ocupado, a tela sugere o próximo livre. Com **http://localhost:3000/?demo=1** (modo demonstração) aparece também o botão que simula a disputa de um horário (duas marcações simultâneas). Os avisos traduzem os motivos da API para linguagem de usuário; os códigos e o JSON estão nos exemplos da seção 5. É um HTML único (`src/http/ui.html`), sem build, que só consome a API; nenhuma regra de agenda é repetida nele. Os seletores vêm de `GET /professionals`, que lista os profissionais com a clínica e os serviços de cada um.
 
 Testes e tipos (**não precisam de Docker**: os testes de integração usam PostgreSQL em memória via [PGlite](https://pglite.dev), com as mesmas migrations):
 
@@ -121,6 +121,7 @@ O banco recusa atomicamente qualquer sobreposição, de qualquer origem. O `[)` 
 - **Encaixe fora das regras.** Não há como "forçar" uma consulta fora do expediente ou sobre um bloqueio; seria uma rota administrativa à parte.
 - **CRUD de clínicas, profissionais, expediente e bloqueios.** Os dados entram pelo seed; o desafio pede só as 3 rotas.
 - **Reagendamento, listagem de consultas e dados do paciente além do nome.** Reagendar = cancelar + marcar.
+- **Intervalo (buffer) entre consultas e paginação.** A grade não reserva folga entre consultas, e o período consultado é limitado a 31 dias em vez de paginado.
 
 ## 5. Exemplos (`curl` + resposta)
 
