@@ -31,7 +31,7 @@ bun run db:seed -- --relative   # dados fictícios com datas a partir de hoje (r
 bun run start           # interface e API em http://localhost:3000 (ou `bun run dev`, com watch)
 ```
 
-Abra **http://localhost:3000** para usar a interface web: escolher profissional, serviço e período, ver horários livres, ocupados e dias bloqueados (com legenda livre / selecionado / ocupado / fechado), marcar e cancelar. Clicar num horário só o seleciona e mostra o resumo; a consulta é criada em "Confirmar agendamento", e cancelar também pede confirmação. Erros aparecem junto ao campo e, se o horário acabou de ser ocupado, a tela sugere o próximo livre. Com **http://localhost:3000/?demo=1** (modo demonstração) aparece também o botão que simula a disputa de um horário (duas marcações simultâneas). Os avisos traduzem os motivos da API para linguagem de usuário; os códigos e o JSON estão nos exemplos da seção 5. É um HTML único (`src/http/ui.html`), sem build, que só consome a API; nenhuma regra de agenda é repetida nele. Os seletores vêm de `GET /professionals`, que lista os profissionais com a clínica e os serviços de cada um.
+Abra **http://localhost:3000** para usar a interface web: uma **linha do tempo do dia** por profissional, com navegação ‹ Anterior / Próximo › / Hoje e seletor de serviço. As consultas marcadas vêm do banco (continuam lá depois de recarregar a página) e podem ser canceladas, sempre com confirmação; pausas, bloqueios e o intervalo fora do expediente aparecem como faixas com nome; os horários livres aparecem agrupados e mostram início e fim. Clicar num horário livre (ou percorrer com as setas e apertar Enter) abre o painel de confirmação; trocar profissional, serviço ou dia limpa a seleção, e "Voltar" limpa também o nome digitado. O topo resume o dia ("2 consultas · 13 vagas") e leva ao próximo horário livre; dias sem vaga dizem por quê (clínica fechada, fora do expediente, dia lotado, agenda ainda não aberta, período no passado). Com **http://localhost:3000/?demo=1** (modo demonstração) aparece também o botão que simula a disputa de um horário (duas marcações simultâneas). Os avisos traduzem os motivos da API para linguagem de usuário. É um HTML único (`src/http/ui.html`), sem build, que só consome a API: vagas vêm do motor (`/availability`), consultas de `/appointments` e a estrutura do dia de `/schedule` (seção 5).
 
 Testes e tipos (**não precisam de Docker**: os testes de integração usam PostgreSQL em memória via [PGlite](https://pglite.dev), com as mesmas migrations):
 
@@ -108,7 +108,7 @@ O banco recusa atomicamente qualquer sobreposição, de qualquer origem. O `[)` 
 **Feito:**
 - motor puro com as 5 regras e motivos claros;
 - as 3 rotas (disponibilidade, marcação, cancelamento) com validação Zod e erros no formato `{ error, reason }`;
-- interface web em `GET /`, com o catálogo `GET /professionals`;
+- interface web em `GET /` (linha do tempo do dia), com o catálogo `GET /professionals`, as consultas do período `GET /professionals/:id/appointments` e a estrutura do dia `GET /professionals/:id/schedule`;
 - PostgreSQL + Drizzle com migrations e constraints de integridade;
 - seed fictício e idempotente;
 - **bônus:** serviços com durações diferentes (`serviceId` opcional; sem ele vale a duração padrão do profissional), com vínculo de quais serviços cada profissional atende e o serviço gravado na consulta (`service_id`);
@@ -120,7 +120,7 @@ O banco recusa atomicamente qualquer sobreposição, de qualquer origem. O `[)` 
 - **Autenticação e autorização.** Fora do escopo do desafio; em produção, a API estaria atrás de login e com permissão por clínica.
 - **Encaixe fora das regras.** Não há como "forçar" uma consulta fora do expediente ou sobre um bloqueio; seria uma rota administrativa à parte.
 - **CRUD de clínicas, profissionais, expediente e bloqueios.** Os dados entram pelo seed; o desafio pede só as 3 rotas.
-- **Reagendamento, listagem de consultas e dados do paciente além do nome.** Reagendar = cancelar + marcar.
+- **Reagendamento e dados do paciente além do nome.** Reagendar = cancelar + marcar.
 - **Intervalo (buffer) entre consultas e paginação.** A grade não reserva folga entre consultas, e o período consultado é limitado a 31 dias em vez de paginado.
 
 ## 5. Exemplos (`curl` + resposta)
@@ -218,6 +218,38 @@ curl -i -X POST http://localhost:3000/appointments \
 ```
 
 Com `serviceId`, o `201` devolve também `"serviceId"`, que fica gravado na consulta. `serviceId` inexistente gera `404 { "error": "NOT_FOUND", "reason": "serviço não encontrado" }`; um serviço que o profissional não atende gera `422 { "error": "SLOT_NOT_ALLOWED", "reason": "profissional não atende este serviço" }`.
+
+### Consultas e estrutura do dia (usadas pela linha do tempo)
+
+`GET /professionals/:id/appointments?from&to`: consultas `SCHEDULED` do profissional no período, em ordem, no fuso da clínica (`serviceId`/`serviceName` são `null` quando a consulta usou a duração padrão). Mesma validação e mesmos erros (`400`, `404`) da disponibilidade.
+
+```bash
+curl "http://localhost:3000/professionals/00000000-0000-4000-8000-0000000000a1/appointments?from=2027-01-11&to=2027-01-12"
+```
+
+```json
+[
+  { "id": "00000000-0000-4000-8000-0000000000d1", "professionalId": "00000000-0000-4000-8000-0000000000a1", "patientName": "Paciente Fictício 1", "serviceId": null, "serviceName": null, "startsAt": "2027-01-11T09:00:00-03:00", "endsAt": "2027-01-11T09:30:00-03:00", "status": "SCHEDULED" },
+  { "id": "00000000-0000-4000-8000-0000000000d2", "professionalId": "00000000-0000-4000-8000-0000000000a1", "patientName": "Paciente Fictício 2", "serviceId": null, "serviceName": null, "startsAt": "2027-01-11T10:00:00-03:00", "endsAt": "2027-01-11T10:30:00-03:00", "status": "SCHEDULED" }
+]
+```
+
+`GET /professionals/:id/schedule?from&to`: por dia, o expediente (`hours`), os bloqueios de trecho com nome (`breaks`), o bloqueio de dia inteiro e de quem é (`closed: { reason, by: "clinic" | "professional" }`) e `period: "past" | "not_open"` (dia antes de hoje ou além do horizonte). Vem de uma função pura à parte (`src/domain/day-schedule.ts`, com `now` injetado); o motor e a rota de disponibilidade não mudaram.
+
+```bash
+curl "http://localhost:3000/professionals/00000000-0000-4000-8000-0000000000a1/schedule?from=2027-01-12&to=2027-01-13"
+```
+
+```json
+{
+  "professionalId": "00000000-0000-4000-8000-0000000000a1",
+  "timezone": "America/Sao_Paulo",
+  "days": [
+    { "date": "2027-01-12", "hours": [{ "start": "08:00", "end": "12:00" }, { "start": "14:00", "end": "18:00" }], "breaks": [] },
+    { "date": "2027-01-13", "hours": [{ "start": "08:00", "end": "12:00" }, { "start": "14:00", "end": "18:00" }], "breaks": [{ "start": "14:00", "end": "16:00", "reason": "Reunião" }] }
+  ]
+}
+```
 
 ### Cancelamento: `DELETE /appointments/:id`
 
