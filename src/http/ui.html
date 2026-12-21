@@ -252,8 +252,10 @@ function renderProfessional() {
     ["Especialidade", p.specialty], ["Duração padrão", `${p.defaultDurationMinutes} min`], ["Fuso horário", zoneName(p.clinic.timezone)],
     ["Antecedência mínima", `${p.clinic.minAdvanceMinutes} min`], ["Agenda aberta por", `${p.clinic.horizonDays} dias`],
   ].flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
+  // A duração padrão só vira opção quando nenhum serviço já tem essa duração (evita "Consulta (30 min)" duplicada).
+  const sameAsDefault = p.services.some((s) => s.durationMinutes === p.defaultDurationMinutes);
   $("service").replaceChildren(
-    el("option", { value: "" }, `Duração padrão (${p.defaultDurationMinutes} min)`),
+    ...(sameAsDefault ? [] : [el("option", { value: "" }, `Duração padrão (${p.defaultDurationMinutes} min)`)]),
     ...p.services.map((s) => el("option", { value: s.id }, `${s.name} (${s.durationMinutes} min)`)));
 }
 
