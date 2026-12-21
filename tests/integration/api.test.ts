@@ -163,6 +163,24 @@ describe("GET /professionals/:id/appointments", () => {
   });
 });
 
+describe("GET /professionals/:id/schedule", () => {
+  test("expediente, pausas nomeadas, dia fechado e período por dia", async () => {
+    const res = await get(`/professionals/${ANA}/schedule?from=2027-01-03&to=2027-01-13`);
+    expect(res.status).toBe(200);
+    const { timezone, days } = (await res.json()) as { timezone: string; days: { date: string; hours: unknown[]; breaks: unknown[]; period?: string }[] };
+    expect(timezone).toBe("America/Sao_Paulo");
+    expect(days[0]).toEqual({ date: "2027-01-03", hours: [], breaks: [], period: "past" }); // domingo, antes do NOW
+    expect(days.at(-1)).toEqual({
+      date: "2027-01-13",
+      hours: [{ start: "08:00", end: "12:00" }, { start: "14:00", end: "18:00" }],
+      breaks: [{ start: "14:00", end: "16:00", reason: "Reunião" }],
+    });
+    const bruno = (await (await get(`/professionals/${BRUNO}/schedule?from=2027-01-26&to=2027-01-26`)).json()) as { days: { closed?: unknown }[] };
+    expect(bruno.days[0]!.closed).toEqual({ reason: "Congresso", by: "professional" });
+    expect((await get(`/professionals/${ANA}/schedule?from=2027-01-13&to=2027-01-11`)).status).toBe(400);
+  });
+});
+
 describe("POST /appointments e DELETE /appointments/:id", () => {
   test("cria (hora local), recusa duplicada (409), cancela e o horário volta a ficar livre", async () => {
     const created = await post({ professionalId: ANA, patientName: "Paciente Fictício Teste", startsAt: "2027-01-11T11:00" });

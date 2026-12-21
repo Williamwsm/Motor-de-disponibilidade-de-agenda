@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
 import { getAvailableSlots } from "../../domain/availability-engine";
+import { describeDays } from "../../domain/day-schedule";
 import { formatInZone, localToUtc } from "../../domain/timezone";
 import {
   listProfessionals, listScheduledAppointments, loadContext, loadScheduledAppointments, resolveDuration, SERVICE_REASONS,
@@ -43,5 +44,11 @@ export function professionalsRoutes({ db, now }: Deps) {
       if (r instanceof Response) return r;
       const rows = await listScheduledAppointments(db, r.id, ...r.range);
       return c.json(rows.map((a) => ({ ...a, startsAt: formatInZone(a.startsAt, r.zone), endsAt: formatInZone(a.endsAt, r.zone) })));
+    })
+    .get("/:id/schedule", async (c) => {
+      const r = await load(c);
+      if (r instanceof Response) return r;
+      const days = describeDays({ ...r.ctx, fromDate: r.query.from, toDate: r.query.to, now: now() });
+      return c.json({ professionalId: r.id, timezone: r.zone, days });
     });
 }
