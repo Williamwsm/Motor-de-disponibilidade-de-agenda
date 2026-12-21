@@ -130,6 +130,39 @@ describe("GET /professionals/:id/availability", () => {
   });
 });
 
+describe("GET /professionals/:id/appointments", () => {
+  type Listed = { id: string; patientName: string; serviceId: string | null; serviceName: string | null; startsAt: string; endsAt: string; status: string };
+  const list = async (id: string, from: string, to = from) => (await (await get(`/professionals/${id}/appointments?from=${from}&to=${to}`)).json()) as Listed[];
+
+  test("só SCHEDULED do profissional, em ordem, no fuso da clínica", async () => {
+    const appts = await list(ANA, "2027-01-11", "2027-01-12"); // 12/01 08:00 é CANCELED; Bruno tem 12/01 14:00
+    expect(appts.map((a) => [a.patientName, a.startsAt, a.endsAt, a.status, a.serviceId, a.serviceName])).toEqual([
+      ["Paciente Fictício 1", "2027-01-11T09:00:00-03:00", "2027-01-11T09:30:00-03:00", "SCHEDULED", null, null],
+      ["Paciente Fictício 2", "2027-01-11T10:00:00-03:00", "2027-01-11T10:30:00-03:00", "SCHEDULED", null, null],
+    ]);
+  });
+
+  test("traz o nome do serviço e entra em ordem mesmo marcada depois", async () => {
+    const later = await post({ professionalId: ANA, patientName: "Paciente Fictício Lista B", startsAt: "2027-01-20T11:00" });
+    const earlier = await post({ professionalId: ANA, patientName: "Paciente Fictício Lista A", startsAt: "2027-01-20T08:00", serviceId: "00000000-0000-4000-8000-0000000000e2" });
+    expect([later.status, earlier.status]).toEqual([201, 201]);
+    const appts = await list(ANA, "2027-01-20");
+    expect(appts.map((a) => [a.patientName, a.serviceName])).toEqual([["Paciente Fictício Lista A", "Retorno"], ["Paciente Fictício Lista B", null]]);
+    await del(appts[1]!.id);
+    expect((await list(ANA, "2027-01-20")).length).toBe(1); // cancelada sai da lista
+  });
+
+  test("404 e 400 como na disponibilidade", async () => {
+    const missing = await get("/professionals/00000000-0000-4000-8000-00000000ffff/appointments?from=2027-01-11&to=2027-01-11");
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toEqual({ error: "NOT_FOUND", reason: "profissional não encontrado" });
+    const inverted = await get(`/professionals/${ANA}/appointments?from=2027-01-13&to=2027-01-11`);
+    expect(inverted.status).toBe(400);
+    expect(((await inverted.json()) as { reason: string }).reason).toContain("'from' deve ser menor ou igual a 'to'");
+    expect((await get(`/professionals/abc/appointments?from=2027-01-11&to=2027-01-11`)).status).toBe(400);
+  });
+});
+
 describe("POST /appointments e DELETE /appointments/:id", () => {
   test("cria (hora local), recusa duplicada (409), cancela e o horário volta a ficar livre", async () => {
     const created = await post({ professionalId: ANA, patientName: "Paciente Fictício Teste", startsAt: "2027-01-11T11:00" });

@@ -90,6 +90,20 @@ export async function loadScheduledAppointments(db: Db, professionalId: string, 
   ));
 }
 
+/** Consultas SCHEDULED do profissional que tocam [from, to), em ordem, com o nome do serviço (`null` = duração padrão). */
+export async function listScheduledAppointments(db: Db, professionalId: string, from: Date, to: Date) {
+  return db.select({
+    id: appointments.id, professionalId: appointments.professionalId, patientName: appointments.patientName,
+    serviceId: appointments.serviceId, serviceName: services.name,
+    startsAt: appointments.startsAt, endsAt: appointments.endsAt, status: appointments.status,
+  }).from(appointments).leftJoin(services, eq(services.id, appointments.serviceId)).where(and(
+    eq(appointments.professionalId, professionalId),
+    eq(appointments.status, "SCHEDULED"),
+    lt(appointments.startsAt, to),
+    gt(appointments.endsAt, from),
+  )).orderBy(appointments.startsAt);
+}
+
 /** `23P01` (exclusion_violation): outra consulta SCHEDULED sobreposta foi gravada no meio do caminho. */
 export function isOverlapViolation(err: unknown): boolean {
   const e = err as { code?: string; cause?: { code?: string } } | null;
