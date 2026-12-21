@@ -55,15 +55,14 @@ bun run typecheck
 
 Consultas do seed (Dra. Ana): 11/01/2027 às 09:00 e 10:00 (marcadas) e 12/01/2027 às 08:00 (cancelada). Essas são as datas do seed fixo (`bun run db:seed`, o mesmo dos testes).
 
-**Datas nos exemplos.** A API usa o relógio real, então datas fixas vencem. Com `bun run db:seed -- --relative`, todas as datas da tabela e dos exemplos andam o mesmo número de semanas, mantendo dia da semana e horário. Nos `curl`, troque assim:
+**Datas nos exemplos.** A API usa o relógio real, então datas fixas vencem. Com `bun run db:seed -- --relative`, as datas da tabela e dos exemplos andam o mesmo número de semanas, mantendo dia da semana e horário (menos os feriados, ver abaixo). Nos `curl`, troque assim:
 
 | Data no exemplo | Com `--relative` |
 | --- | --- |
 | 11/01/2027 (segunda) | a segunda-feira **seguinte à próxima segunda** (próxima segunda + 7 dias) |
 | 10, 12, 13 e 14/01/2027 | o domingo anterior e a terça, quarta e quinta dessa mesma semana |
-| 09/02/2027 (Carnaval) | a terça-feira 4 semanas depois da terça dessa semana |
 
-Exemplo: rodando o seed em 19/12/2026 (sábado), 11/01/2027 vira 28/12/2026. Natal (25/12) e Ano Novo (01/01) não andam: ficam nas datas reais do ano em que o seed roda. O seed não altera um banco já populado (IDs fixos); para trocar de datas, recrie o banco local com `docker compose down -v` (apaga os dados dele) e repita os passos acima.
+Exemplo: rodando o seed em 19/12/2026 (sábado), 11/01/2027 vira 28/12/2026. Os feriados não andam: Natal (25/12) e Ano Novo (01/01) ficam nas datas reais do ano em que o seed roda, e o Carnaval fica em 08–10/02/2027. O seed não altera um banco já populado (IDs fixos); para trocar de datas, recrie o banco local com `docker compose down -v` (apaga os dados dele) e repita os passos acima.
 
 Serviços por profissional: a Dra. Ana atende Consulta, Retorno e Procedimento; o Dr. Bruno atende Consulta e Retorno.
 

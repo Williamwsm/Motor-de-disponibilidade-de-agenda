@@ -28,7 +28,7 @@ describe("seed", () => {
     const [first] = await db.select().from(appointments).orderBy(asc(appointments.startsAt));
     expect(first!.startsAt.toISOString()).toBe("2027-06-28T12:00:00.000Z"); // segunda, ao menos 1 semana após a base, 09:00 SP
     const carnaval = (await db.select().from(blocks)).find((b) => b.reason === "Carnaval")!;
-    expect([carnaval.fromDate, carnaval.toDate]).toEqual(["2027-07-26", "2027-07-28"]); // seg–qua, mesmo deslocamento
+    expect([carnaval.fromDate, carnaval.toDate]).toEqual(["2027-02-08", "2027-02-10"]); // feriado: data real, não anda
   }, DB_SETUP_TIMEOUT);
 
   test("Natal e Ano Novo ficam nas datas reais, com ou sem baseDate", async () => {
