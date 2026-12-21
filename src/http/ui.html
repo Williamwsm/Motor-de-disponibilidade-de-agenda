@@ -284,10 +284,15 @@ async function loadDays() {
             : el("button", { type: "button", value: s.slice(0, 16), ariaLabel: `Escolher ${label}`, onclick: () => choose(s) }, time);
         }))
       : el("p", { className: reason ? "closed reason" : "closed" }, reason ? sentence(reason) : "Sem horários livres."))));
+  // O horário escolhido nunca muda sozinho; se deixou de estar livre, avisa junto ao campo.
+  const starts = $("starts").value;
+  if (!$("starts").hasAttribute("aria-invalid"))
+    $("starts-error").textContent = starts && !free.some((s) => s.startsWith(starts)) ? "Este horário não está livre na grade atual. Escolha outro." : "";
   renderSummary();
 }
 
 function renderSession() {
+  session.sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
   sessionStorage.setItem("booked", JSON.stringify(session));
   $("booked").replaceChildren(...(session.length ? session.map((a) => el("li", { className: a.status === "CANCELED" ? "off" : "" },
     el("div", {}, el("strong", {}, when(a.startsAt)), el("p", {}, a.patientName),
@@ -324,7 +329,7 @@ const send = async (startsAt) => {
   const p = professional(), serviceId = $("service").value;
   const res = await api("POST", "/appointments", { professionalId: p.id, patientName: $("patient").value, startsAt, ...(serviceId && { serviceId }) });
   if (res.ok) {
-    session.unshift({ ...res.json, professionalName: p.name, serviceName: p.services.find((s) => s.id === serviceId)?.name ?? "Duração padrão" });
+    session.push({ ...res.json, professionalName: p.name, serviceName: p.services.find((s) => s.id === serviceId)?.name ?? "Duração padrão" });
     renderSession();
   }
   return res;
