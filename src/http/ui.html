@@ -76,7 +76,9 @@ button.danger:hover{background:#7f1a14}
 #toast button{width:44px;flex:none;margin:-8px 0;padding:0;border:0;background:none;color:var(--mute);font-size:22px;font-weight:400}
 #toast button:hover{color:var(--ink)}
 .ok{--c:var(--ok);--soft:#eaf6ef}.warn{--c:var(--warn);--soft:#fdf4e3}.err{--c:var(--err);--soft:#fdeeec}.info{--c:#3d5260;--soft:#eef2f4}
-@media(min-width:1500px){.content{grid-template:1fr/minmax(0,1fr) clamp(340px,22vw,460px)}}
+/* Desktop: colunas laterais acompanham a rolagem da grade (rolam por dentro se não couberem na tela). */
+@media(min-width:901px){.side{position:sticky;top:24px;align-self:start;max-height:calc(100dvh - 48px);overflow-y:auto}}
+@media(min-width:1500px){.content{grid-template:1fr/minmax(0,1fr) clamp(340px,22vw,460px)}.content>section:last-child{position:sticky;top:24px;align-self:start;max-height:calc(100dvh - 48px);overflow-y:auto}}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:601px) and (max-width:900px){.side{grid-template-columns:1fr 1fr}}
 @media(max-width:600px){main,.side,.content{gap:16px}main{padding-block:16px}.card{padding:16px}.day{grid-template-columns:minmax(0,1fr);gap:10px}}
