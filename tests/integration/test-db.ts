@@ -9,6 +9,9 @@ import postgres from "postgres";
 import type { Db } from "../../src/db/repository";
 import { seed } from "../../src/db/seed";
 
+// Subir o PGlite com as migrations passa dos 5 s padrão do Bun em máquina carregada.
+export const DB_SETUP_TIMEOUT = 30_000;
+
 const migrationsFolder = `${import.meta.dir}/../../drizzle`;
 
 /**

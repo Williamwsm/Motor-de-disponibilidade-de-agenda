@@ -4,7 +4,7 @@ import type { Db } from "../../src/db/repository";
 import { insertAppointment, isOverlapViolation } from "../../src/db/repository";
 import { appointments } from "../../src/db/schema";
 import { createApp } from "../../src/http/app";
-import { ANA, BRUNO, createTestDb } from "./test-db";
+import { ANA, BRUNO, createTestDb, DB_SETUP_TIMEOUT } from "./test-db";
 
 // Segunda, 2027-01-04 09:00 em São Paulo. Quinta 2027-01-14: Ana 08–12 (30 min), Bruno 13–20 (45 min).
 const NOW = new Date("2027-01-04T12:00:00Z");
@@ -14,7 +14,7 @@ let app: ReturnType<typeof createApp>;
 beforeAll(async () => {
   db = await createTestDb();
   app = createApp({ db, now: () => NOW });
-});
+}, DB_SETUP_TIMEOUT);
 
 let n = 0;
 const book = (professionalId: string, startsAt: string) =>

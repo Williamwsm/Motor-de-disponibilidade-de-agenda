@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../../src/db/repository";
 import { appointments } from "../../src/db/schema";
 import { createApp } from "../../src/http/app";
-import { ANA, BRUNO, createTestDb } from "./test-db";
+import { ANA, BRUNO, createTestDb, DB_SETUP_TIMEOUT } from "./test-db";
 
 // Segunda, 2027-01-04 09:00 em São Paulo. Seed: Ana seg–sex 08–12/14–18 (30 min);
 // 11/01 consultas 09:00 e 10:00; 12/01 08:00 CANCELED; 13/01 Reunião 14–16; Carnaval 08–10/02.
@@ -14,7 +14,7 @@ let db: Db;
 beforeAll(async () => {
   db = await createTestDb();
   app = createApp({ db, now: () => NOW });
-});
+}, DB_SETUP_TIMEOUT);
 
 const get = (path: string) => app.request(path);
 const post = (body: unknown) =>
