@@ -51,6 +51,7 @@ dt{color:var(--mute)}dd{margin:0;text-align:right}
 .legend .picked::before{content:"✓";background:var(--teal);border-color:var(--teal);color:#fff;font-size:12px;line-height:14px;text-align:center}
 .legend .taken::before{background:#e6eaec;border-color:#c3ced3}
 .legend .shut::before{border-color:#c3ced3;background:repeating-linear-gradient(135deg,#d5dde0 0 3px,#f4f7f8 3px 6px)}
+#suggest{margin-top:8px}
 #summary{background:var(--tint);border-radius:7px;padding:12px 14px}
 .error{color:var(--err);font-size:14px;font-weight:600}
 .error:empty{display:none}
@@ -94,9 +95,10 @@ button.danger:hover{background:#7f1a14}
         <dl id="info"></dl>
         <label>Serviço<select id="service"></select></label>
         <div class="pair">
-          <label>De<input id="from" type="date"></label>
-          <label>Até<input id="to" type="date"></label>
+          <label>De<input id="from" type="date" aria-describedby="from-error"></label>
+          <label>Até<input id="to" type="date" aria-describedby="from-error"></label>
         </div>
+        <p class="error" id="from-error"></p>
       </form>
     </section>
     <section class="card">
@@ -106,6 +108,7 @@ button.danger:hover{background:#7f1a14}
         <div>
           <label>Data e hora da clínica<input id="starts" type="datetime-local" aria-describedby="starts-error"></label>
           <p class="error" id="starts-error"></p>
+          <button type="button" id="suggest" hidden></button>
         </div>
         <div>
           <label>Paciente (nome fictício)<input id="patient" placeholder="Ex.: Maria Silva (fictício)" autocomplete="off" aria-describedby="patient-error"></label>
@@ -143,7 +146,7 @@ const el = (tag, props = {}, ...children) => {
   node.append(...children);
   return node;
 };
-const TITLES = { 201: "Consulta confirmada", 400: "Confira os dados", 404: "Não encontrado", 409: "Horário ocupado", 422: "Não foi possível agendar" };
+const TITLES = { 201: "Consulta confirmada", 400: "Confira os dados", 404: "Não encontrado", 409: "Não foi possível agendar", 422: "Não foi possível agendar" };
 const NO_ANSWER = "Não foi possível conectar ao sistema. Verifique sua conexão e tente de novo.";
 const SERVER_ERROR = "O sistema não conseguiu concluir o pedido. Tente de novo em instantes.";
 // Recusas de validação da API ("campo: mensagem") em linguagem de quem usa a tela.
@@ -159,6 +162,7 @@ const FIELD_MESSAGES = [
 let catalog = [];
 let session = JSON.parse(sessionStorage.getItem("booked") ?? "[]");
 let loadSeq = 0;
+let freeSlots = []; // horários livres da grade carregada, em ordem
 let confirming = null; // id da consulta que espera confirmação de cancelamento
 
 const professional = () => catalog.find((p) => p.id === $("professional").value);
@@ -198,21 +202,19 @@ function notify(kind, title, ...lines) {
 const notifyRefusal = (res) => notify(res.status === 409 || res.status === 422 ? "warn" : "err", TITLES[res.status] ?? "Algo deu errado", res.reason);
 
 const FORM_FIELDS = { startsAt: "starts", patientName: "patient" };
+const markField = (id, text) => { $(id).setAttribute("aria-invalid", "true"); $(`${id}-error`).textContent = text; };
 function clearErrors() {
   for (const id of Object.values(FORM_FIELDS)) {
     $(id).removeAttribute("aria-invalid");
     $(`${id}-error`).textContent = "";
   }
+  $("suggest").hidden = true;
 }
 /** Mostra a recusa junto ao campo que a API apontou e leva o foco a ele. `false` se não é erro de campo. */
 function showFieldErrors(res) {
   if (res.status !== 400) return false;
   const wrong = res.json.reason.split("; ").filter((part) => FORM_FIELDS[part.split(":")[0]]);
-  for (const part of wrong) {
-    const id = FORM_FIELDS[part.split(":")[0]];
-    $(id).setAttribute("aria-invalid", "true");
-    $(`${id}-error`).textContent = humanize(part);
-  }
+  for (const part of wrong) markField(FORM_FIELDS[part.split(":")[0]], humanize(part));
   $("book").querySelector("[aria-invalid]")?.focus();
   return wrong.length > 0;
 }
@@ -259,12 +261,18 @@ async function loadDays() {
   const res = await api("GET", `/professionals/${$("professional").value}/availability?${query}`);
   if (seq !== loadSeq) return; // o filtro mudou enquanto esta resposta vinha
   if (!res.ok) {
+    freeSlots = [];
     $("total").textContent = "";
-    $("days").replaceChildren(el("p", { className: "closed reason" }, res.reason));
+    if (res.status === 400) { // período inválido: o erro fica junto aos campos De/Até
+      markField("from", res.reason);
+      $("to").setAttribute("aria-invalid", "true");
+      if (!["from", "to"].includes(document.activeElement?.id)) $("from").focus();
+    }
+    $("days").replaceChildren(el("p", { className: "closed reason" }, res.status === 400 ? "Ajuste o período para ver os horários." : res.reason));
     return notifyRefusal(res);
   }
   const { days } = res.json;
-  const free = days.flatMap((d) => d.slots);
+  const free = freeSlots = days.flatMap((d) => d.slots);
   $("total").textContent = `${free.length} ${free.length === 1 ? "horário livre" : "horários livres"} de ${res.json.durationMinutes} min`;
   $("days").replaceChildren(...days.map(({ date, slots, occupied = [], reason }) => el("article", { className: "day" },
     el("div", {}, el("h3", {}, longDate(date)), el("p", { className: "hint" }, `${shortDate(date)} · ${slots.length} ${slots.length === 1 ? "livre" : "livres"}`)),
@@ -327,14 +335,20 @@ const resetForm = () => { $("starts").value = $("patient").value = ""; };
 
 const book = () => busy(async () => {
   clearErrors();
-  const res = await send($("starts").value);
+  const starts = $("starts").value;
+  const res = await send(starts);
   if (res.status === 400) return () => showFieldErrors(res) || notifyRefusal(res);
   if (res.ok) {
     notify("ok", TITLES[201], `${res.json.patientName}, ${when(res.json.startsAt)}`);
     resetForm();
   } else notifyRefusal(res);
   await loadDays();
-  return focusGrid;
+  if (res.status !== 409 && res.status !== 422) return focusGrid;
+  markField("starts", res.reason);
+  // Sugestão: próximo livre da grade recarregada (mesmo profissional e serviço).
+  const next = res.status === 409 && freeSlots.find((s) => s.slice(0, 16) > starts);
+  if (next) Object.assign($("suggest"), { hidden: false, textContent: `Usar o próximo livre: ${when(next)}`, onclick: () => choose(next) });
+  return () => $("starts").focus();
 });
 
 const race = () => busy(async () => {
@@ -363,7 +377,11 @@ const cancel = (a) => busy(async () => {
 });
 
 $("filters").onsubmit = (e) => e.preventDefault();
-const filter = () => { $("toast").replaceChildren(); renderSummary(); loadDays(); };
+const filter = () => {
+  $("toast").replaceChildren();
+  $("from").removeAttribute("aria-invalid"); $("to").removeAttribute("aria-invalid"); $("from-error").textContent = "";
+  renderSummary(); loadDays();
+};
 $("professional").onchange = () => { renderProfessional(); filter(); };
 $("service").onchange = $("from").onchange = $("to").onchange = filter;
 $("book").onsubmit = (e) => { e.preventDefault(); book(); };
