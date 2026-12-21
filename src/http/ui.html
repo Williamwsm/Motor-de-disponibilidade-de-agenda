@@ -242,6 +242,9 @@ function choose(slot) {
   $("patient").focus({ preventScroll: true });
 }
 
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const hours = (min) => (min % 60 ? `${min} min` : plural(min / 60, "hora", "horas"));
+const months = (days) => (days % 30 ? plural(days, "dia", "dias") : plural(days / 30, "mês", "meses"));
 const zoneName = (timeZone) => new Intl.DateTimeFormat("pt-BR", { timeZone, timeZoneName: "longGeneric" })
   .formatToParts(new Date()).find((part) => part.type === "timeZoneName").value;
 
@@ -250,7 +253,7 @@ function renderProfessional() {
   $("clinic").textContent = p.clinic.name;
   $("info").replaceChildren(...[
     ["Especialidade", p.specialty], ["Duração padrão", `${p.defaultDurationMinutes} min`], ["Fuso horário", zoneName(p.clinic.timezone)],
-    ["Antecedência mínima", `${p.clinic.minAdvanceMinutes} min`], ["Agenda aberta por", `${p.clinic.horizonDays} dias`],
+    ["Marcar com", `${hours(p.clinic.minAdvanceMinutes)} de antecedência mínima`], ["Agenda aberta", `até ${months(p.clinic.horizonDays)} à frente`],
   ].flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
   // A duração padrão só vira opção quando nenhum serviço já tem essa duração (evita "Consulta (30 min)" duplicada).
   const sameAsDefault = p.services.some((s) => s.durationMinutes === p.defaultDurationMinutes);
