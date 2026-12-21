@@ -48,6 +48,7 @@ dt{color:var(--mute)}dd{margin:0;text-align:right}
 .slots button.taken{background:#e6eaec;border-color:#c3ced3;color:#5a6b74;font-weight:400;text-decoration:line-through;opacity:1;cursor:not-allowed}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}
 .legend li::before{content:"";display:inline-block;width:16px;height:16px;margin-right:7px;vertical-align:-3px;border-radius:4px;border:1px solid #a9c8ca;background:#fff}
+.legend .picked::before{content:"✓";background:var(--teal);border-color:var(--teal);color:#fff;font-size:12px;line-height:14px;text-align:center}
 .legend .taken::before{background:#e6eaec;border-color:#c3ced3}
 .legend .shut::before{border-color:#c3ced3;background:repeating-linear-gradient(135deg,#d5dde0 0 3px,#f4f7f8 3px 6px)}
 #summary{background:var(--tint);border-radius:7px;padding:12px 14px}
@@ -123,7 +124,7 @@ button.danger:hover{background:#7f1a14}
     <section class="card">
       <div class="top"><h2>Horários</h2><p class="hint" id="total"></p></div>
       <p class="hint">Escolha um horário livre, informe o paciente e confirme o agendamento.</p>
-      <ul class="legend" aria-label="Legenda"><li>Livre</li><li class="taken">Ocupado</li><li class="shut">Fechado / bloqueado</li></ul>
+      <ul class="legend" aria-label="Legenda"><li>Livre</li><li class="picked">Selecionado</li><li class="taken">Ocupado</li><li class="shut">Fechado / bloqueado</li></ul>
       <div id="days" tabindex="-1">Carregando…</div>
     </section>
     <section class="card">
