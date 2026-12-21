@@ -288,7 +288,7 @@ footer.foot{padding:0 18px 34px;color:var(--muted);font-size:13px}
     <span class="field-lbl" id="bkServicesLbl">Serviço</span>
     <div class="options" id="bkServices" role="group" aria-labelledby="bkServicesLbl"></div>
     <span class="field-lbl" id="bkSlotsLbl">Horários livres</span>
-    <p class="notice" id="bkNotice" hidden></p>
+    <p class="notice" id="bkNotice" role="status" hidden></p>
     <div id="bkSlots" role="group" aria-labelledby="bkSlotsLbl"></div>
     <label class="field-lbl" for="patient">Paciente (nome fictício)</label>
     <input class="text-input" id="patient" placeholder="Ex.: Maria Silva (fictício)" autocomplete="off" aria-describedby="patient-error">
@@ -371,7 +371,6 @@ const toMin = (t) => +t.slice(0, 2) * 60 + +t.slice(3, 5);
 const fmtMin = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const hours = (min) => (min % 60 ? `${min} min` : plural(min / 60, "hora", "horas"));
-const months = (days) => (days % 30 ? plural(days, "dia", "dias") : plural(days / 30, "mês", "meses"));
 const clockIn = (zone, instant) => new Intl.DateTimeFormat("pt-BR", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(instant);
 
 /* ---------- catálogo ---------- */
@@ -453,15 +452,18 @@ function renderTitle() {
     : `${cap(longDay(state.date))}${state.date === state.today ? " · hoje" : ""}`;
 }
 
+/** Profissional visível com o próximo horário livre mais cedo (a partir de hoje). */
+const earliest = () => visibleProfs().map((p) => ({ p, slot: nextFree[p.id] })).filter((x) => x.slot).sort((a, b) => Date.parse(a.slot) - Date.parse(b.slot))[0];
+
 function renderStats() {
   if (!days) return $("stats").replaceChildren(state.view === "week" ? "Carregando a semana…" : "Carregando o dia…");
   const vis = visibleProfs(), list = vis.flatMap((p) => days[p.id]);
   const total = list.reduce((n, d) => n + d.appts.length, 0), free = list.reduce((n, d) => n + d.free.length, 0);
-  const next = vis.map((p) => ({ p, slot: nextFree[p.id] })).filter((x) => x.slot).sort((a, b) => Date.parse(a.slot) - Date.parse(b.slot))[0];
+  const next = earliest();
   $("stats").replaceChildren(el("b", {}, plural(total, "consulta", "consultas")), ` · ${plural(free, "vaga", "vagas")}${state.view === "week" ? " na semana" : ""}`,
     ...(next ? [" · ", el("button", {
       type: "button", className: "link", onclick: () => openBooking({ p: next.p, date: next.slot.slice(0, 10), slot: next.slot }),
-    }, `próximo livre ${next.slot.startsWith(state.today) ? "hoje" : shortDay(next.slot.slice(0, 10))} às ${hm(next.slot)} (${next.p.name})`)] : []));
+    }, `próxima vaga da agenda: ${next.slot.startsWith(state.today) ? "hoje" : shortDay(next.slot.slice(0, 10))} às ${hm(next.slot)} (${next.p.name})`)] : []));
 }
 
 function renderMinical() {
@@ -524,6 +526,17 @@ function column(p, d, y, start, end) {
       cursor = Math.max(cursor, toMin(h.end));
     }
     if (cursor < end) nodes.push(band(y(cursor), (end - cursor) * PX, "Fora do expediente", `Expediente encerrado às ${fmtMin(cursor)}`));
+    // Trechos do expediente sem marcação, com o porquê (limites calculados pela API a partir do relógio dela).
+    const dead = [
+      s.period === "past" && [start, end, "Este dia já passou"],
+      s.pastUntil && [start, toMin(s.pastUntil), "Horário já passado"],
+      s.advanceUntil && [s.pastUntil ? toMin(s.pastUntil) : start, toMin(s.advanceUntil), "Antecedência mínima"],
+      s.notOpenFrom && [toMin(s.notOpenFrom), end, "Agenda ainda não aberta"],
+    ].filter(Boolean);
+    for (const [from, to, title] of dead) for (const h of s.hours) {
+      const a = Math.max(from, toMin(h.start)), b = Math.min(to, toMin(h.end));
+      if (b > a) nodes.push(band(y(a), (b - a) * PX, title, `${fmtMin(a)}–${fmtMin(b)}`, "dead"));
+    }
     for (const b of s.breaks) nodes.push(band(y(toMin(b.start)), (toMin(b.end) - toMin(b.start)) * PX, b.reason, `${b.start}–${b.end}`, "named"));
     for (const g of gaps(p, d.free)) {
       const h = (g.end - g.start) * PX, range = `${fmtMin(g.start)}–${fmtMin(g.end)}`;
@@ -643,12 +656,12 @@ async function busy(action) {
 }
 
 /* ---------- drawer Nova consulta ---------- */
-let bk = null; // { profId, serviceId, date, slot, slots, notice, loadError }
+let bk = null; // { profId, serviceId, date, history, slot, slots, notice, loadError }
 let bookSeq = 0;
 const bkProf = () => prof(bk.profId);
 
 function openBooking({ p = visibleProfs()[0], date = state.date, slot = null } = {}) {
-  bk = { profId: p.id, serviceId: refService(p).id, date: date < state.today ? state.today : date, slot, slots: null, notice: "", loadError: "" };
+  bk = { profId: p.id, serviceId: refService(p).id, date: date < state.today ? state.today : date, history: [], slot, slots: null, notice: "", loadError: "" };
   clearBookErrors();
   $("patient").value = "";
   openDrawer("bookDrawer");
@@ -666,7 +679,8 @@ async function loadBookingSlots() {
   bk.loadError = res.ok ? "" : res.reason;
   bk.slots = res.ok ? res.json.days.filter((d) => d.slots.length).slice(0, 3) : [];
   if (bk.slot && !bk.slots.some((d) => d.slots.includes(bk.slot))) {
-    bk.notice = `${when(bk.slot)} não está livre para este serviço. Escolha outro horário.`;
+    const service = services(p).find((s) => s.id === bk.serviceId);
+    bk.notice = `O horário ${when(bk.slot)} foi desmarcado: não está livre para ${service.name.toLowerCase()} (${service.durationMinutes} min). Escolha outro.`;
     bk.slot = null;
   }
   renderBooking();
@@ -692,7 +706,8 @@ function renderBooking() {
           ariaLabel: `${longDay(d.date)}, ${hm(s)}–${endOf(p, s, bk.serviceId)}`,
           onclick: () => { bk.slot = s; bk.notice = ""; clearBookErrors(); renderBooking(); },
         }, hm(s)))),
-      ]), moreButton(addDays(bk.slots.at(-1).date, 1))]));
+      ]), moreButton(addDays(bk.slots.at(-1).date, 1))]),
+    ...(bk.history.length ? [el("button", { type: "button", className: "link", style: "margin:10px 0 0 16px", onclick: () => { bk.date = bk.history.pop(); loadBookingSlots(); } }, "‹ Voltar aos dias anteriores")] : []));
   const service = services(p).find((s) => s.id === bk.serviceId);
   $("bkSummary").replaceChildren(...[
     ["Profissional", p.name], ["Serviço", `${service.name} · ${service.durationMinutes} min`],
@@ -701,7 +716,7 @@ function renderBooking() {
   ].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))));
   $("bkConfirm").disabled = !bk.slot;
 }
-const moreButton = (date) => el("button", { type: "button", className: "link", style: "margin-top:10px", onclick: () => { bk.date = date; loadBookingSlots(); } }, "Ver horários mais adiante ›");
+const moreButton = (date) => el("button", { type: "button", className: "link", style: "margin-top:10px", onclick: () => { bk.history.push(bk.date); bk.date = date; loadBookingSlots(); } }, "Ver horários mais adiante ›");
 
 function clearBookErrors() {
   $("patient").removeAttribute("aria-invalid");
@@ -759,7 +774,8 @@ const race = () => busy(async () => {
 $("bookForm").onsubmit = (e) => { e.preventDefault(); if (bk?.slot) confirmBooking(); };
 $("bkProf").onchange = () => {
   const p = prof($("bkProf").value);
-  Object.assign(bk, { profId: p.id, serviceId: refService(p).id, slot: null, notice: "" });
+  const notice = bk.slot ? `O horário ${when(bk.slot)} foi desmarcado porque o profissional mudou. Escolha um horário de ${p.name}.` : "";
+  Object.assign(bk, { profId: p.id, serviceId: refService(p).id, slot: null, notice, history: [] });
   clearBookErrors();
   loadBookingSlots();
 };
@@ -812,7 +828,7 @@ $("viewDay").onclick = () => { state.view = "day"; loadView(); };
 $("viewWeek").onclick = () => { state.view = "week"; loadView(); };
 $("mcPrev").onclick = () => { state.month = addDays(`${state.month}-01`, -1).slice(0, 7); loadMonth(); renderMinical(); };
 $("mcNext").onclick = () => { state.month = addDays(`${state.month}-01`, 32).slice(0, 7); loadMonth(); renderMinical(); };
-$("btnNew").onclick = () => openBooking();
+$("btnNew").onclick = () => openBooking(earliest() ? { p: earliest().p } : {});
 mobile.addEventListener("change", () => days && render());
 
 (async () => {
@@ -827,7 +843,7 @@ mobile.addEventListener("change", () => days && render());
   $("clinic").textContent = clinic.name;
   $("rules").replaceChildren(...[
     `Marcar com ${hours(clinic.minAdvanceMinutes)} de antecedência mínima`,
-    `Agenda aberta até ${months(clinic.horizonDays)} à frente`,
+    `Agenda aberta até ${plural(clinic.horizonDays, "dia", "dias")} à frente`,
     `Horários no ${new Intl.DateTimeFormat("pt-BR", { timeZone: clinic.timezone, timeZoneName: "longGeneric" }).formatToParts(new Date()).find((x) => x.type === "timeZoneName").value}`,
   ].map((t) => el("li", {}, t)));
   $("bkProf").replaceChildren(...catalog.map((p) => el("option", { value: p.id }, p.name)));
