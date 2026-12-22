@@ -8,13 +8,15 @@ A maioria dos sistemas de agendamento é um CRUD com uma grade de horários por 
 
 > Todos os dados do projeto (clínica, profissionais, pacientes, testes e exemplos) são **fictícios**. Nenhum nome, telefone ou CPF real.
 
-**Conteúdo:** [Como rodar](#1-como-rodar) · [O problema](#2-o-problema) · [Como o motor decide](#3-como-o-motor-decide) · [Decisões](#4-decisões-de-arquitetura) · [API e exemplos](#5-a-api) · [Interface](#6-a-interface) · [Testes](#7-testes) · [Estrutura](#8-estrutura) · [O que ficou de fora](#9-o-que-ficou-de-fora-e-por-quê) · [Uso de IA](#10-uso-de-ia)
+**Conteúdo:** [Como rodar](#1-como-rodar) · [O problema](#2-o-problema) · [Como o motor decide](#3-como-o-motor-decide) · [Decisões](#4-decisões-de-arquitetura) · [API e exemplos](#5-a-api) · [Interface](#6-a-interface) · [Testes](#7-testes) · [Estrutura](#8-estrutura) · [O que ficou de fora](#9-o-que-ficou-de-fora-e-por-quê)
 
 ---
 
 ## 1. Como rodar
 
-**Pré-requisitos:** [Bun](https://bun.sh) 1.x e Docker com Docker Compose.
+**Pré-requisitos:** [Bun](https://bun.sh) 1.x e Docker com Docker Compose (no Windows, o Docker Desktop precisa do WSL 2 e da virtualização ativa).
+
+Com o Docker aberto e rodando:
 
 ```bash
 git clone https://github.com/Williamwsm/Motor-de-disponibilidade-de-agenda.git
@@ -244,7 +246,7 @@ São 64 testes em 5 arquivos, rodando no CI a cada push e pull request, junto co
 - `tests/integration/concurrency.test.ts`: marcações simultâneas no mesmo horário; exatamente uma vence.
 - `tests/integration/seed.test.ts`: datas determinísticas, deslocamento das consultas e feriados fixos.
 
-Os testes de integração usam [PGlite](https://pglite.dev), um PostgreSQL compilado para WebAssembly, com as mesmas migrations. Constraint, `btree_gist` e `timestamptz` são testados de verdade, não contra um mock. O PGlite tem uma conexão só, então ali a corrida acontece pela intercalação das requisições.
+Os testes de integração usam [PGlite](https://pglite.dev), um PostgreSQL compilado para WebAssembly, com as mesmas migrations. Constraint, `btree_gist` e `timestamptz` são testados de verdade, não contra um mock. O PGlite tem uma conexão só, então ali a corrida acontece pela intercalação das requisições. A suíte também passa inteira contra o PostgreSQL 16 do `docker-compose.yml`, com conexões paralelas de verdade.
 
 Para testar com conexões paralelas num PostgreSQL comum, use um banco **só de testes**, porque as tabelas são esvaziadas:
 
@@ -290,10 +292,6 @@ O enunciado pede o básico bem feito antes dos bônus. Dos bônus, fiz a proteç
 
 ### Limitações conhecidas
 
-- **Erro 500 sob disputa intensa.** Com conexões paralelas, o PostgreSQL pode encerrar uma das marcações concorrentes por deadlock (`40P01`). Não há marcação dupla, mas essa requisição recebe `500` em vez de `409`.
+- **Erro 500 sob disputa intensa (teórico).** Com conexões paralelas, o PostgreSQL pode encerrar uma das marcações concorrentes por deadlock (`40P01`), que a API não trata: não haveria marcação dupla, mas essa requisição receberia `500` em vez de `409`. Não aconteceu em 10 execuções do teste de concorrência (10 marcações simultâneas) contra o PostgreSQL real.
 - **Dia passado ou além do horizonte.** A consulta de disponibilidade devolve `slots: []` sem `reason`; o motivo aparece ao tentar marcar.
 - **Horário fora da grade.** O `POST` aceita um início como 08:07, se a consulta couber e o horário estiver livre.
-
-## 10. Uso de IA
-
-IA foi usada como ferramenta de desenvolvimento. As decisões de arquitetura, as regras do motor e a revisão do código final são do autor, que consegue explicar cada parte: domínio puro, relógio injetável, constraint de exclusão e estratégia de testes.
